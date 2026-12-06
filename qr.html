@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Generador de QR — Chibi AR</title>
+  <title>Generador de QR por Personaje — Chibi AR</title>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -11,36 +11,36 @@
       margin: 0;
       min-height: 100vh;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #0b1120 80%);
+      background: radial-gradient(circle at 50% 15%, #1e293b 0%, #0b1120 80%);
       color: #f8fafc;
-      display: grid;
-      place-items: center;
-      padding: 24px;
+      padding: 28px 20px 44px;
     }
-    .card {
-      width: min(440px, 100%);
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .header-card {
       background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 24px;
-      padding: 28px 24px;
-      text-align: center;
-      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 22px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
     }
     h1 {
       margin: 0 0 8px;
-      font-size: 1.55rem;
+      font-size: 1.65rem;
     }
-    p {
+    .lead {
       margin: 0 0 18px;
       color: #cbd5e1;
-      font-size: 0.92rem;
+      font-size: 0.94rem;
       line-height: 1.45;
     }
     label {
       display: block;
-      text-align: left;
       font-size: 0.82rem;
-      font-weight: 600;
+      font-weight: 700;
       color: #94a3b8;
       margin-bottom: 6px;
     }
@@ -53,36 +53,71 @@
       color: #ffffff;
       font-size: 0.95rem;
       outline: none;
-      margin-bottom: 18px;
     }
     input[type="url"]:focus {
       border-color: #38bdf8;
     }
+    .qr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .qr-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 22px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .char-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .qr-card h2 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+    .qr-url-text {
+      margin: 0;
+      font-size: 0.78rem;
+      color: #94a3b8;
+      word-break: break-all;
+    }
     .qr-frame {
       display: inline-flex;
-      padding: 16px;
+      padding: 14px;
       background: #ffffff;
-      border-radius: 18px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-      margin-bottom: 18px;
+      border-radius: 16px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
     }
     canvas {
       display: block;
-      width: 240px;
-      height: 240px;
+      width: 220px;
+      height: 220px;
     }
     .actions {
       display: flex;
       gap: 10px;
       justify-content: center;
       flex-wrap: wrap;
+      margin-top: 4px;
     }
     button, a.btn {
       appearance: none;
       border: none;
-      border-radius: 14px;
-      padding: 12px 18px;
-      font-size: 0.94rem;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
       text-decoration: none;
@@ -103,31 +138,39 @@
   </style>
 </head>
 <body>
-  <main class="card">
-    <h1>Código QR — Chibi AR</h1>
-    <p>Escanea este QR con la cámara de tu celular para abrir la experiencia WebAR sin instalar ninguna app.</p>
+  <div class="wrap">
+    <header class="header-card">
+      <h1>Códigos QR por Personaje — Chibi AR</h1>
+      <p class="lead">
+        Cada personaje usa la misma página web, pero solo se accede escaneando su propio código QR (sin selector visible en la app).
+      </p>
+      <label for="base-url">URL base HTTPS (GitHub Pages)</label>
+      <input id="base-url" type="url" value="https://caox85.github.io/chibi-ar/" spellcheck="false" />
+    </header>
 
-    <label for="qr-url">URL de tu página HTTPS (GitHub Pages)</label>
-    <input id="qr-url" type="url" value="https://caox85.github.io/chibi-ar/" spellcheck="false" />
+    <main id="qr-grid" class="qr-grid"></main>
+  </div>
 
-    <div class="qr-frame">
-      <canvas id="qr-canvas" width="512" height="512"></canvas>
-    </div>
+  <script type="module">
+    import { CHARACTERS } from './src/characters.js';
 
-    <div class="actions">
-      <button id="btn-download" class="btn-primary" type="button">Descargar QR (PNG)</button>
-      <a class="btn btn-secondary" href="./index.html">Abrir Chibi AR</a>
-    </div>
-  </main>
+    const baseInput = document.getElementById('base-url');
+    const gridEl = document.getElementById('qr-grid');
 
-  <script>
-    const urlInput = document.getElementById('qr-url');
-    const canvas = document.getElementById('qr-canvas');
-    const ctx = canvas.getContext('2d');
-    const downloadBtn = document.getElementById('btn-download');
+    function buildCharacterUrl(baseRaw, id) {
+      const cleaned = (baseRaw || '').trim() || 'https://caox85.github.io/chibi-ar/';
+      try {
+        const u = new URL(cleaned);
+        u.searchParams.set('p', id);
+        return u.toString();
+      } catch {
+        const sep = cleaned.includes('?') ? '&' : '?';
+        return `${cleaned}${sep}p=${encodeURIComponent(id)}`;
+      }
+    }
 
-    function renderQR() {
-      const value = (urlInput.value || '').trim() || 'https://caox85.github.io/chibi-ar/';
+    function drawQR(canvas, value) {
+      const ctx = canvas.getContext('2d');
       const qr = qrcode(0, 'M');
       qr.addData(value);
       qr.make();
@@ -135,7 +178,7 @@
       const count = qr.getModuleCount();
       const margin = 4;
       const totalModules = count + margin * 2;
-      const size = 512;
+      const size = canvas.width;
       const cell = size / totalModules;
 
       ctx.fillStyle = '#ffffff';
@@ -155,16 +198,64 @@
       }
     }
 
-    urlInput.addEventListener('input', renderQR);
+    const cards = CHARACTERS.map((char) => {
+      const card = document.createElement('section');
+      card.className = 'qr-card';
 
-    downloadBtn.addEventListener('click', () => {
-      const link = document.createElement('a');
-      link.download = 'chibi-ar-qr.png';
-      link.href = canvas.toDataURL('image/png');
-      link.click();
+      const badge = document.createElement('span');
+      badge.className = 'char-badge';
+      badge.textContent = `?p=${char.id}`;
+
+      const title = document.createElement('h2');
+      title.textContent = char.name;
+
+      const frame = document.createElement('div');
+      frame.className = 'qr-frame';
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      frame.appendChild(canvas);
+
+      const urlText = document.createElement('p');
+      urlText.className = 'qr-url-text';
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'btn-primary';
+      dlBtn.textContent = 'Descargar QR (PNG)';
+      dlBtn.addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = `qr-${char.id}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      });
+
+      const testLink = document.createElement('a');
+      testLink.className = 'btn btn-secondary';
+      testLink.href = `./index.html?p=${encodeURIComponent(char.id)}`;
+      testLink.textContent = 'Probar enlace';
+
+      actions.append(dlBtn, testLink);
+      card.append(badge, title, frame, urlText, actions);
+      gridEl.appendChild(card);
+
+      return { char, canvas, urlText };
     });
 
-    renderQR();
+    function renderAll() {
+      const base = baseInput.value;
+      for (const item of cards) {
+        const fullUrl = buildCharacterUrl(base, item.char.id);
+        item.urlText.textContent = fullUrl;
+        drawQR(item.canvas, fullUrl);
+      }
+    }
+
+    baseInput.addEventListener('input', renderAll);
+    renderAll();
   </script>
 </body>
 </html>

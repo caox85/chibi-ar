@@ -6,13 +6,29 @@ const MIN_SCALE = 0.15;
 const MAX_SCALE = 1.2;
 const CROSSFADE_SEC = 0.22;
 
-const DANCE_DEFS = [
-  { clipName: 'Bubble_Dance', label: 'Danza de la Burbuja' },
-  { clipName: 'FunnyDancing_03', label: 'Divertido Baile 3' },
-  { clipName: 'Hip_Hop_Dance_2', label: 'Baile de Hip Hop 2' },
-];
+const DANCE_LABELS = {
+  bubble_dance: 'Danza de la Burbuja',
+  funnydancing_03: 'Divertido Baile 3',
+  hip_hop_dance_2: 'Baile de Hip Hop 2',
+  all_night_dance: 'Baile Toda la Noche',
+  boom_dance: 'Baile Boom',
+  step_hip_hop_dance: 'Paso de Hip Hop',
+  superlove_pop_dance: 'Baile Pop Superlove',
+};
 
-const ROOT_MOTION_CLIPS = new Set(['roll_dodge_2', 'hip_hop_dance_2']);
+const NON_DANCE_CLIPS = new Set([
+  'alert',
+  'idle',
+  'walking',
+  'walk',
+  'skip_forward',
+  'running',
+  'run',
+  'saludo1',
+  'saludo3',
+  'wave',
+  'greeting',
+]);
 
 function createShadowTexture() {
   const size = 128;
@@ -41,10 +57,15 @@ function shortestAngleDiff(current, target) {
  * Manages the Meshy.ai GLB chibi model, contact shadow, animations, and AR locomotion.
  */
 export class ChibiCharacter {
-  constructor() {
+  constructor(config = {}) {
+    this.defaultScale = config.defaultScale ?? DEFAULT_SCALE;
+    this.minScale = config.minScale ?? MIN_SCALE;
+    this.maxScale = config.maxScale ?? MAX_SCALE;
+    this.shadowSize = config.shadowSize ?? 1.15;
+
     this.group = new THREE.Group();
     this.group.visible = false;
-    this.scaleFactor = DEFAULT_SCALE;
+    this.scaleFactor = this.defaultScale;
     this.group.scale.setScalar(this.scaleFactor);
 
     this.mixer = null;
@@ -106,7 +127,7 @@ export class ChibiCharacter {
     this.group.add(model);
 
     // Soft contact shadow disc on the floor under the character's feet
-    const shadowGeo = new THREE.PlaneGeometry(1.15, 1.15);
+    const shadowGeo = new THREE.PlaneGeometry(this.shadowSize, this.shadowSize);
     const shadowMat = new THREE.MeshBasicMaterial({
       map: createShadowTexture(),
       transparent: true,
@@ -126,7 +147,7 @@ export class ChibiCharacter {
     this.rootMotionCurves.clear();
     for (const clip of clips) {
       const key = clip.name.toLowerCase();
-      if (!ROOT_MOTION_CLIPS.has(key)) continue;
+      if (NON_DANCE_CLIPS.has(key)) continue;
 
       const track = clip.tracks.find(
         (t) =>
@@ -139,11 +160,25 @@ export class ChibiCharacter {
       }
 
       const count = track.times.length;
+      const x0 = track.values[0];
+      const z0 = track.values[2];
+      const xLast = track.values[(count - 1) * 3];
+      const zLast = track.values[(count - 1) * 3 + 2];
+
+      let maxExcursion = 0;
+      for (let i = 0; i < count; i++) {
+        const dist = Math.hypot(track.values[i * 3] - x0, track.values[i * 3 + 2] - z0);
+        if (dist > maxExcursion) maxExcursion = dist;
+      }
+
+      const netDisp = Math.hypot(xLast - x0, zLast - z0);
+      if (key !== 'roll_dodge_2' && netDisp <= 0.15 && maxExcursion <= 0.25) {
+        continue;
+      }
+
       const times = Float32Array.from(track.times);
       const x = new Float32Array(count);
       const z = new Float32Array(count);
-      const x0 = track.values[0];
-      const z0 = track.values[2];
 
       for (let i = 0; i < count; i++) {
         const base = i * 3;
@@ -219,13 +254,15 @@ export class ChibiCharacter {
     if (waveClip) this.actions.wave = makeOnceAction(waveClip);
     if (rollClip) this.actions.roll = makeOnceAction(rollClip, true);
 
+    const coreClips = new Set([idleClip, ...walkClips, runClip, waveClip, rollClip].filter(Boolean));
     this.danceEntries = [];
-    for (const def of DANCE_DEFS) {
-      const clip = findClip(def.clipName);
-      if (clip) {
+    for (const clip of clips) {
+      const key = clip.name.toLowerCase();
+      if (coreClips.has(clip) && !(key in DANCE_LABELS)) continue;
+      if (!coreClips.has(clip) || key in DANCE_LABELS || /dance|baile/i.test(clip.name)) {
         this.danceEntries.push({
           clipName: clip.name,
-          label: def.label,
+          label: DANCE_LABELS[key] || clip.name.replace(/_/g, ' '),
           action: makeOnceAction(clip),
         });
       }
@@ -384,7 +421,7 @@ export class ChibiCharacter {
   }
 
   setScale(nextScale) {
-    this.scaleFactor = THREE.MathUtils.clamp(nextScale, MIN_SCALE, MAX_SCALE);
+    this.scaleFactor = THREE.MathUtils.clamp(nextScale, this.minScale, this.maxScale);
     this.group.scale.setScalar(this.scaleFactor);
     return this.scaleFactor;
   }

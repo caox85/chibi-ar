@@ -6,6 +6,7 @@ import io
 import json
 import os
 import struct
+import sys
 from pathlib import Path
 from PIL import Image
 
@@ -136,4 +137,6 @@ def optimize_glb(input_path: Path, output_path: Path) -> None:
 
 
 if __name__ == "__main__":
-    optimize_glb(INPUT_GLB, OUTPUT_GLB)
+    input_glb = Path(sys.argv[1]) if len(sys.argv) > 1 else INPUT_GLB
+    output_glb = Path(sys.argv[2]) if len(sys.argv) > 2 else OUTPUT_GLB
+    optimize_glb(input_glb, output_glb)

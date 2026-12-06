@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { ChibiCharacter } from './character.js';
+import { resolveCharacterFromURL } from './characters.js';
 import { createControls } from './controls.js';
 
-const MODEL_URL = './models/chibi.glb?v=3';
+const activeCharConfig = resolveCharacterFromURL();
 
 const videoEl = document.getElementById('camera-feed');
 const containerEl = document.getElementById('scene-container');
 const overlayEl = document.getElementById('ar-overlay');
 const startScreenEl = document.getElementById('start-screen');
+const characterTitleEl = document.getElementById('character-title');
 const hudEl = document.getElementById('hud');
 const modeSubtitleEl = document.getElementById('mode-subtitle');
 const progressWrapEl = document.getElementById('progress-wrap');
@@ -62,7 +64,7 @@ previewGrid.position.y = -0.55;
 previewGrid.visible = false;
 scene.add(previewGrid);
 
-const character = new ChibiCharacter();
+const character = new ChibiCharacter(activeCharConfig || {});
 scene.add(character.group);
 
 let webxrSupported = false;
@@ -435,6 +437,20 @@ preview3dBtn.addEventListener('click', () => {
 });
 
 async function init() {
+  if (!activeCharConfig) {
+    document.title = 'QR no válido — Chibi AR';
+    if (characterTitleEl) characterTitleEl.textContent = 'QR no válido';
+    modeSubtitleEl.textContent = 'Este enlace no corresponde a ningún personaje.';
+    progressWrapEl.classList.add('hidden');
+    startArBtn.disabled = true;
+    preview3dBtn.disabled = true;
+    showStartError('Código QR no válido. Escanea el código QR de tu personaje.');
+    return;
+  }
+
+  document.title = `${activeCharConfig.name} — Chibi AR`;
+  if (characterTitleEl) characterTitleEl.textContent = activeCharConfig.name;
+
   if (navigator.xr?.isSessionSupported) {
     try {
       webxrSupported = await navigator.xr.isSessionSupported('immersive-ar');
@@ -448,7 +464,7 @@ async function init() {
     : 'Modo Cámara AR compatible con iPhone/Android: coloca al personaje en tu espacio y muévelo.';
 
   try {
-    await character.load(MODEL_URL, (pct) => {
+    await character.load(activeCharConfig.modelUrl, (pct) => {
       progressFillEl.style.width = `${pct}%`;
       progressLabelEl.textContent =
         pct < 100 ? `Cargando modelo 3D (${pct}%)…` : 'Modelo 3D listo';
@@ -459,7 +475,7 @@ async function init() {
   } catch (err) {
     console.error('Model load error:', err);
     progressWrapEl.classList.add('hidden');
-    showStartError('No se pudo cargar el modelo 3D (./models/chibi.glb).');
+    showStartError(`No se pudo cargar el modelo 3D (${activeCharConfig.modelUrl}).`);
   }
 
   renderer.setAnimationLoop(renderLoop);
