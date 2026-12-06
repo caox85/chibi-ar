@@ -8,7 +8,7 @@
   />
   <meta name="theme-color" content="#0f172a" />
   <title>Chibi AR — Realidad Aumentada Web</title>
-  <link rel="stylesheet" href="./src/style.css" />
+  <link rel="stylesheet" href="./src/style.css?v=2" />
   <script type="importmap">
     {
       "imports": {
@@ -65,14 +65,26 @@
           <span class="control-hint">Mover</span>
         </div>
 
-        <button id="btn-wave" class="wave-btn" type="button" aria-label="Saludar">
-          <span class="wave-emoji" aria-hidden="true">👋</span>
-          <span class="wave-label">Saludar</span>
-        </button>
+        <div class="action-cluster">
+          <div class="action-row-secondary">
+            <button id="btn-roll" class="action-btn roll-btn" type="button" aria-label="Rodar">
+              <span class="action-emoji" aria-hidden="true">🤸</span>
+              <span class="action-label">Rodar</span>
+            </button>
+            <button id="btn-dance" class="action-btn dance-btn" type="button" aria-label="Bailar">
+              <span class="action-emoji" aria-hidden="true">💃</span>
+              <span class="action-label">Bailar</span>
+            </button>
+          </div>
+          <button id="btn-wave" class="wave-btn" type="button" aria-label="Saludar">
+            <span class="wave-emoji" aria-hidden="true">👋</span>
+            <span class="wave-label">Saludar</span>
+          </button>
+        </div>
       </footer>
     </div>
   </div>
 
-  <script type="module" src="./src/app.js"></script>
+  <script type="module" src="./src/app.js?v=2"></script>
 </body>
 </html>

@@ -6,6 +6,14 @@ const MIN_SCALE = 0.15;
 const MAX_SCALE = 1.2;
 const CROSSFADE_SEC = 0.22;
 
+const DANCE_DEFS = [
+  { clipName: 'Bubble_Dance', label: 'Danza de la Burbuja' },
+  { clipName: 'FunnyDancing_03', label: 'Divertido Baile 3' },
+  { clipName: 'Hip_Hop_Dance_2', label: 'Baile de Hip Hop 2' },
+];
+
+const ROOT_MOTION_CLIPS = new Set(['roll_dodge_2', 'hip_hop_dance_2']);
+
 function createShadowTexture() {
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -45,12 +53,22 @@ export class ChibiCharacter {
       walk: null,
       run: null,
       wave: null,
+      roll: null,
     };
+    this.walkActions = [];
+    this.danceEntries = [];
+    this.lastDanceIndex = -1;
     this.currentAction = null;
     this.currentState = 'idle';
-    this.isWaving = false;
-    this.waveTargetYaw = null;
-    this.onWaveStateChange = null;
+    this.activeActionType = null;
+    this.actionTargetYaw = null;
+    this.onActionStateChange = null;
+
+    this.hipsBone = null;
+    this.hipsRestX = 0;
+    this.hipsRestZ = 0;
+    this.rootMotionActive = false;
+    this.prevHips = null;
 
     this._camForward = new THREE.Vector3();
     this._camRight = new THREE.Vector3();
@@ -82,6 +100,12 @@ export class ChibiCharacter {
       }
     });
 
+    this.hipsBone = model.getObjectByName('mixamorig:Hips') || null;
+    if (this.hipsBone) {
+      this.hipsRestX = this.hipsBone.position.x;
+      this.hipsRestZ = this.hipsBone.position.z;
+    }
+
     this.group.add(model);
 
     // Soft contact shadow disc on the floor under the character's feet
@@ -104,35 +128,56 @@ export class ChibiCharacter {
   _setupAnimations(model, clips) {
     this.mixer = new THREE.AnimationMixer(model);
 
-    const findClip = (candidates) => {
+    const findClip = (name) =>
+      clips.find((c) => c.name.toLowerCase() === name.toLowerCase()) || null;
+
+    const findFirstClip = (candidates) => {
       for (const name of candidates) {
-        const match = clips.find((c) => c.name.toLowerCase() === name.toLowerCase());
+        const match = findClip(name);
         if (match) return match;
       }
       return null;
     };
 
-    const idleClip = findClip(['Alert', 'Idle']) || clips[0] || null;
-    const walkClip = findClip(['Walking', 'Walk']) || idleClip;
-    const runClip = findClip(['Running', 'Run']) || walkClip;
-    const waveClip = findClip(['saludo1', 'Wave', 'Greeting']) || idleClip;
+    const makeOnceAction = (clip) => {
+      const action = this.mixer.clipAction(clip);
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = false;
+      return action;
+    };
+
+    const idleClip = findFirstClip(['Alert', 'Idle']) || clips[0] || null;
+    const walkClips = ['Walking', 'Skip_Forward'].map(findClip).filter(Boolean);
+    if (walkClips.length === 0 && idleClip) {
+      walkClips.push(idleClip);
+    }
+    const runClip = findFirstClip(['Running', 'Run']) || walkClips[0] || idleClip;
+    const waveClip = findFirstClip(['saludo3', 'saludo1', 'Wave', 'Greeting']) || null;
+    const rollClip = findClip('Roll_Dodge_2');
 
     if (idleClip) this.actions.idle = this.mixer.clipAction(idleClip);
-    if (walkClip) this.actions.walk = this.mixer.clipAction(walkClip);
+    this.walkActions = walkClips.map((clip) => this.mixer.clipAction(clip));
+    this.actions.walk = this.walkActions[0] || null;
     if (runClip) this.actions.run = this.mixer.clipAction(runClip);
-    if (waveClip) {
-      const waveAction = this.mixer.clipAction(waveClip);
-      waveAction.setLoop(THREE.LoopOnce, 1);
-      waveAction.clampWhenFinished = false;
-      this.actions.wave = waveAction;
+    if (waveClip) this.actions.wave = makeOnceAction(waveClip);
+    if (rollClip) this.actions.roll = makeOnceAction(rollClip);
+
+    this.danceEntries = [];
+    for (const def of DANCE_DEFS) {
+      const clip = findClip(def.clipName);
+      if (clip) {
+        this.danceEntries.push({
+          clipName: clip.name,
+          label: def.label,
+          action: makeOnceAction(clip),
+        });
+      }
     }
 
     this.mixer.addEventListener('finished', (e) => {
-      if (e.action === this.actions.wave && this.isWaving) {
-        this.isWaving = false;
-        this.waveTargetYaw = null;
-        this.onWaveStateChange?.(false);
-        this._transitionTo('idle', CROSSFADE_SEC);
+      if (e.action === this.currentAction && this.activeActionType !== null) {
+        this._clearActiveAction();
+        this._transitionTo(this.actions.idle, 'idle', CROSSFADE_SEC);
       }
     });
 
@@ -143,10 +188,35 @@ export class ChibiCharacter {
     }
   }
 
-  _transitionTo(nextState, duration = CROSSFADE_SEC) {
-    const nextAction = this.actions[nextState];
+  _clearActiveAction() {
+    this.activeActionType = null;
+    this.actionTargetYaw = null;
+    this.rootMotionActive = false;
+    this.prevHips = null;
+    this.onActionStateChange?.(null, null);
+  }
+
+  cancelAction() {
+    if (this.activeActionType === null) return;
+    this._clearActiveAction();
+    this._transitionTo(this.actions.idle, 'idle', 0.12);
+  }
+
+  _setTargetYawToward(cameraPos) {
+    if (!cameraPos) {
+      this.actionTargetYaw = null;
+      return;
+    }
+    const dx = cameraPos.x - this.group.position.x;
+    const dz = cameraPos.z - this.group.position.z;
+    this.actionTargetYaw = Math.hypot(dx, dz) > 0.01 ? Math.atan2(dx, dz) : null;
+  }
+
+  _transitionTo(nextAction, nextState, duration = CROSSFADE_SEC, forceRestart = false) {
     if (!nextAction) return;
-    if (this.currentAction === nextAction && nextState !== 'wave') return;
+    if (this.currentAction === nextAction && !forceRestart) return;
+
+    this.prevHips = null;
 
     nextAction.enabled = true;
     nextAction.reset();
@@ -174,6 +244,7 @@ export class ChibiCharacter {
 
   placeAt(position, lookAtPos) {
     this.group.position.copy(position);
+    this.prevHips = null;
     if (lookAtPos) {
       const dx = lookAtPos.x - position.x;
       const dz = lookAtPos.z - position.z;
@@ -187,17 +258,44 @@ export class ChibiCharacter {
   triggerWave(cameraPos) {
     if (!this.actions.wave) return;
 
-    if (cameraPos) {
-      const dx = cameraPos.x - this.group.position.x;
-      const dz = cameraPos.z - this.group.position.z;
-      if (Math.hypot(dx, dz) > 0.01) {
-        this.waveTargetYaw = Math.atan2(dx, dz);
-      }
-    }
+    this._setTargetYawToward(cameraPos);
+    this.rootMotionActive = false;
+    this.prevHips = null;
+    this.activeActionType = 'wave';
+    this.onActionStateChange?.('wave', null);
+    this._transitionTo(this.actions.wave, 'wave', 0.18, true);
+  }
 
-    this.isWaving = true;
-    this.onWaveStateChange?.(true);
-    this._transitionTo('wave', 0.18);
+  triggerRoll() {
+    if (!this.actions.roll) return;
+
+    this.actionTargetYaw = null;
+    this.rootMotionActive = true;
+    this.prevHips = null;
+    this.activeActionType = 'roll';
+    this.onActionStateChange?.('roll', null);
+    this._transitionTo(this.actions.roll, 'roll', 0.16, true);
+  }
+
+  triggerDance(cameraPos) {
+    if (this.danceEntries.length === 0) return null;
+
+    let idx = Math.floor(Math.random() * this.danceEntries.length);
+    if (this.danceEntries.length > 1 && idx === this.lastDanceIndex) {
+      idx =
+        (idx + 1 + Math.floor(Math.random() * (this.danceEntries.length - 1))) %
+        this.danceEntries.length;
+    }
+    this.lastDanceIndex = idx;
+    const entry = this.danceEntries[idx];
+
+    this._setTargetYawToward(cameraPos);
+    this.rootMotionActive = ROOT_MOTION_CLIPS.has(entry.clipName.toLowerCase());
+    this.prevHips = null;
+    this.activeActionType = 'dance';
+    this.onActionStateChange?.('dance', entry.label);
+    this._transitionTo(entry.action, 'dance', 0.18, true);
+    return entry.label;
   }
 
   update(dt, input, camera) {
@@ -206,20 +304,34 @@ export class ChibiCharacter {
     const clampedDt = Math.min(dt, 0.05);
     this.mixer.update(clampedDt);
 
+    if (this.rootMotionActive && this.hipsBone) {
+      const rx = this.hipsBone.position.x;
+      const rz = this.hipsBone.position.z;
+      if (this.prevHips !== null) {
+        const dx = rx - this.prevHips.x;
+        const dz = rz - this.prevHips.z;
+        const cosY = Math.cos(this.group.rotation.y);
+        const sinY = Math.sin(this.group.rotation.y);
+        this.group.position.x += (dx * cosY + dz * sinY) * this.scaleFactor;
+        this.group.position.z += (-dx * sinY + dz * cosY) * this.scaleFactor;
+      }
+      this.prevHips = { x: rx, z: rz };
+      this.hipsBone.position.x = this.hipsRestX;
+      this.hipsBone.position.z = this.hipsRestZ;
+    }
+
     if (!this.group.visible) return;
 
     const mag = input?.magnitude ?? 0;
 
-    // Interrupt wave cleanly if user pushes the joystick
-    if (this.isWaving && mag >= 0.18) {
-      this.isWaving = false;
-      this.waveTargetYaw = null;
-      this.onWaveStateChange?.(false);
+    // Interrupt one-shot action cleanly if user pushes the joystick
+    if (this.activeActionType !== null && mag >= 0.18) {
+      this._clearActiveAction();
     }
 
-    if (this.isWaving) {
-      if (this.waveTargetYaw !== null) {
-        const diff = shortestAngleDiff(this.group.rotation.y, this.waveTargetYaw);
+    if (this.activeActionType !== null) {
+      if (this.actionTargetYaw !== null) {
+        const diff = shortestAngleDiff(this.group.rotation.y, this.actionTargetYaw);
         this.group.rotation.y += diff * Math.min(1, clampedDt * 8);
       }
       return;
@@ -227,7 +339,7 @@ export class ChibiCharacter {
 
     if (mag < 0.12) {
       if (this.currentState !== 'idle') {
-        this._transitionTo('idle', CROSSFADE_SEC);
+        this._transitionTo(this.actions.idle, 'idle', CROSSFADE_SEC);
       }
       return;
     }
@@ -235,7 +347,11 @@ export class ChibiCharacter {
     const isRunning = mag >= 0.72;
     const targetAnim = isRunning ? 'run' : 'walk';
     if (this.currentState !== targetAnim) {
-      this._transitionTo(targetAnim, CROSSFADE_SEC);
+      if (targetAnim === 'walk' && this.walkActions.length > 0) {
+        this.actions.walk =
+          this.walkActions[Math.floor(Math.random() * this.walkActions.length)];
+      }
+      this._transitionTo(this.actions[targetAnim], targetAnim, CROSSFADE_SEC);
     }
 
     // Camera-relative horizontal movement vectors on XZ plane

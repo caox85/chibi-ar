@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ChibiCharacter } from './character.js';
 import { createControls } from './controls.js';
 
-const MODEL_URL = './models/chibi.glb';
+const MODEL_URL = './models/chibi.glb?v=2';
 
 const videoEl = document.getElementById('camera-feed');
 const containerEl = document.getElementById('scene-container');
@@ -73,6 +73,7 @@ let hitTestSourceRequested = false;
 let xrPlaced = false;
 let mediaStream = null;
 let lastFrameTime = performance.now();
+let defaultStatusText = 'Listo';
 
 // Gyroscope state for iOS / non-WebXR camera passthrough
 const gyro = {
@@ -89,6 +90,11 @@ function setStatus(text) {
   statusPillEl.textContent = text;
 }
 
+function setDefaultStatus(text) {
+  defaultStatusText = text;
+  setStatus(text);
+}
+
 function showStartError(msg) {
   startErrorEl.textContent = msg;
   startErrorEl.classList.remove('hidden');
@@ -103,6 +109,8 @@ const controls = createControls({
   joystickZone: document.getElementById('joystick-zone'),
   joystickThumb: document.getElementById('joystick-thumb'),
   waveButton: document.getElementById('btn-wave'),
+  rollButton: document.getElementById('btn-roll'),
+  danceButton: document.getElementById('btn-dance'),
   scaleUpBtn: document.getElementById('btn-scale-up'),
   scaleDownBtn: document.getElementById('btn-scale-down'),
   recenterBtn: document.getElementById('btn-recenter'),
@@ -110,6 +118,14 @@ const controls = createControls({
   onWave: () => {
     if (!character.group.visible) return;
     character.triggerWave(camera.position);
+  },
+  onRoll: () => {
+    if (!character.group.visible) return;
+    character.triggerRoll();
+  },
+  onDance: () => {
+    if (!character.group.visible) return;
+    character.triggerDance(camera.position);
   },
   onScaleChange: (factor) => {
     character.multiplyScale(factor);
@@ -122,16 +138,27 @@ const controls = createControls({
   },
 });
 
-character.onWaveStateChange = (waving) => {
-  controls.setWavingUI(waving);
+character.onActionStateChange = (type, label) => {
+  controls.setActiveActionUI(type);
+  if (type === 'wave') {
+    setStatus('Saludando 👋');
+  } else if (type === 'roll') {
+    setStatus('Esquiva rodante 🤸');
+  } else if (type === 'dance') {
+    setStatus(`Bailando: ${label} 💃`);
+  } else {
+    setStatus(defaultStatusText);
+  }
 };
 
 function recenterCharacter() {
+  character.cancelAction();
+
   if (activeMode === 'webxr') {
     xrPlaced = false;
     character.group.visible = false;
     reticle.visible = false;
-    setStatus('Apunta al piso y toca para colocar al personaje');
+    setDefaultStatus('Apunta al piso y toca para colocar al personaje');
     return;
   }
 
@@ -199,7 +226,7 @@ async function startWebXR() {
     startScreenEl.classList.add('hidden');
     hudEl.classList.remove('hidden');
     character.group.visible = false;
-    setStatus('Apunta al piso y toca para colocar al personaje');
+    setDefaultStatus('Apunta al piso y toca para colocar al personaje');
   } catch (err) {
     console.warn('WebXR failed, falling back to camera passthrough:', err);
     activeMode = null;
@@ -214,7 +241,7 @@ function handleWebXRSelect() {
   character.placeAt(pos, camPos);
   xrPlaced = true;
   reticle.visible = false;
-  setStatus('Usa el joystick para moverlo');
+  setDefaultStatus('Usa el joystick para moverlo');
 }
 
 function handleWebXREnd() {
@@ -224,6 +251,7 @@ function handleWebXREnd() {
   reticle.visible = false;
   xrPlaced = false;
   activeMode = null;
+  character.cancelAction();
   character.group.visible = false;
   controls.resetStick();
   hudEl.classList.add('hidden');
@@ -292,7 +320,7 @@ async function startCameraAR() {
   character.placeAt(new THREE.Vector3(0, -0.55, -2.0), camera.position);
   startScreenEl.classList.add('hidden');
   hudEl.classList.remove('hidden');
-  setStatus('Cámara AR activa · Mueve al personaje');
+  setDefaultStatus('Cámara AR activa · Mueve al personaje');
 }
 
 function startPreview3D() {
@@ -309,7 +337,7 @@ function startPreview3D() {
   character.placeAt(new THREE.Vector3(0, -0.55, -1.9), camera.position);
   startScreenEl.classList.add('hidden');
   hudEl.classList.remove('hidden');
-  setStatus('Vista 3D · Usa joystick/WASD y Saludar');
+  setDefaultStatus('Vista 3D · Usa joystick/WASD y Saludar');
 }
 
 async function exitSession() {
@@ -334,6 +362,7 @@ async function exitSession() {
 
   previewGrid.visible = false;
   document.body.classList.remove('preview-mode');
+  character.cancelAction();
   character.group.visible = false;
   activeMode = null;
 
@@ -425,7 +454,7 @@ async function init() {
     await character.load(MODEL_URL, (pct) => {
       progressFillEl.style.width = `${pct}%`;
       progressLabelEl.textContent =
-        pct < 100 ? `Cargando modelo 3D (${pct}%)…` : 'Modelo 3D listo (1.8 MB)';
+        pct < 100 ? `Cargando modelo 3D (${pct}%)…` : 'Modelo 3D listo';
     });
 
     startArBtn.disabled = false;

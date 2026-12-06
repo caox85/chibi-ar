@@ -6,11 +6,15 @@ export function createControls({
   joystickZone,
   joystickThumb,
   waveButton,
+  rollButton,
+  danceButton,
   scaleUpBtn,
   scaleDownBtn,
   recenterBtn,
   exitBtn,
   onWave,
+  onRoll,
+  onDance,
   onScaleChange,
   onRecenter,
   onExit,
@@ -29,7 +33,16 @@ export function createControls({
     });
   };
 
-  [joystickZone, waveButton, scaleUpBtn, scaleDownBtn, recenterBtn, exitBtn].forEach(blockXRSelect);
+  [
+    joystickZone,
+    waveButton,
+    rollButton,
+    danceButton,
+    scaleUpBtn,
+    scaleDownBtn,
+    recenterBtn,
+    exitBtn,
+  ].forEach(blockXRSelect);
 
   function updateStickFromPoint(clientX, clientY) {
     const dx = clientX - center.x;
@@ -104,6 +117,16 @@ export function createControls({
     onWave?.();
   });
 
+  rollButton?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onRoll?.();
+  });
+
+  danceButton?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onDance?.();
+  });
+
   scaleUpBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     onScaleChange?.(1.18);
@@ -124,10 +147,18 @@ export function createControls({
     onExit?.();
   });
 
-  // Desktop keyboard fallback (WASD / Arrow keys + Space to wave)
+  // Desktop keyboard fallback (WASD / Arrow keys + Space wave, R roll, B dance)
   const onKeyDown = (e) => {
     if (e.code === 'Space') {
       if (!e.repeat) onWave?.();
+      return;
+    }
+    if (e.code === 'KeyR') {
+      if (!e.repeat) onRoll?.();
+      return;
+    }
+    if (e.code === 'KeyB') {
+      if (!e.repeat) onDance?.();
       return;
     }
     keysDown.add(e.code);
@@ -165,11 +196,18 @@ export function createControls({
     return { x: 0, y: 0, magnitude: 0 };
   }
 
+  function setActiveActionUI(actionType) {
+    waveButton?.classList.toggle('waving', actionType === 'wave');
+    rollButton?.classList.toggle('waving', actionType === 'roll');
+    danceButton?.classList.toggle('waving', actionType === 'dance');
+  }
+
   return {
     getInput,
     resetStick,
+    setActiveActionUI,
     setWavingUI(isWaving) {
-      waveButton?.classList.toggle('waving', Boolean(isWaving));
+      setActiveActionUI(isWaving ? 'wave' : null);
     },
   };
 }
