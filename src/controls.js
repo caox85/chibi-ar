@@ -6,14 +6,12 @@ export function createControls({
   joystickZone,
   joystickThumb,
   gaitButton,
-  rollButton,
   danceButton,
   scaleUpBtn,
   scaleDownBtn,
   recenterBtn,
   exitBtn,
   onToggleRun,
-  onRoll,
   onDance,
   onScaleChange,
   onRecenter,
@@ -36,7 +34,6 @@ export function createControls({
   [
     joystickZone,
     gaitButton,
-    rollButton,
     danceButton,
     scaleUpBtn,
     scaleDownBtn,
@@ -117,11 +114,6 @@ export function createControls({
     onToggleRun?.();
   });
 
-  rollButton?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    onRoll?.();
-  });
-
   danceButton?.addEventListener('click', (e) => {
     e.stopPropagation();
     onDance?.();
@@ -147,12 +139,8 @@ export function createControls({
     onExit?.();
   });
 
-  // Desktop keyboard fallback (WASD / Arrow keys + Space/R roll, B dance, Shift/C toggle run)
+  // Desktop keyboard fallback (WASD / Arrow keys + B dance, Shift/C toggle run)
   const onKeyDown = (e) => {
-    if (e.code === 'Space' || e.code === 'KeyR') {
-      if (!e.repeat) onRoll?.();
-      return;
-    }
     if (e.code === 'KeyB') {
       if (!e.repeat) onDance?.();
       return;
@@ -200,14 +188,13 @@ export function createControls({
     const running = Boolean(isRunning);
     gaitButton.classList.toggle('is-running', running);
     gaitButton.setAttribute('aria-pressed', String(running));
-    const emojiEl = gaitButton.querySelector('.action-emoji');
-    const labelEl = gaitButton.querySelector('.action-label');
+    const emojiEl = gaitButton.querySelector('.gait-emoji, .action-emoji');
+    const labelEl = gaitButton.querySelector('.gait-label, .action-label');
     if (emojiEl) emojiEl.textContent = running ? '🏃' : '🚶';
     if (labelEl) labelEl.textContent = running ? 'Correr' : 'Caminar';
   }
 
   function setActiveActionUI(actionType) {
-    rollButton?.classList.toggle('waving', actionType === 'roll');
     danceButton?.classList.toggle('waving', actionType === 'dance');
   }
 

@@ -8,7 +8,7 @@
   />
   <meta name="theme-color" content="#0f172a" />
   <title>Chibi AR — Realidad Aumentada Web</title>
-  <link rel="stylesheet" href="./src/style.css?v=3" />
+  <link rel="stylesheet" href="./src/style.css?v=4" />
   <script type="importmap">
     {
       "imports": {
@@ -66,25 +66,19 @@
         </div>
 
         <div class="action-cluster">
-          <div class="action-row-secondary">
-            <button id="btn-gait" class="action-btn gait-btn" type="button" aria-pressed="false" aria-label="Cambiar entre caminar y correr">
-              <span class="action-emoji" aria-hidden="true">🚶</span>
-              <span class="action-label">Caminar</span>
-            </button>
-            <button id="btn-dance" class="action-btn dance-btn" type="button" aria-label="Bailar">
-              <span class="action-emoji" aria-hidden="true">💃</span>
-              <span class="action-label">Bailar</span>
-            </button>
-          </div>
-          <button id="btn-roll" class="roll-primary-btn" type="button" aria-label="Rodar">
-            <span class="roll-emoji" aria-hidden="true">🤸</span>
-            <span class="roll-label">Rodar</span>
+          <button id="btn-dance" class="action-btn dance-btn" type="button" aria-label="Bailar">
+            <span class="action-emoji" aria-hidden="true">💃</span>
+            <span class="action-label">Bailar</span>
+          </button>
+          <button id="btn-gait" class="gait-primary-btn" type="button" aria-pressed="false" aria-label="Cambiar entre caminar y correr">
+            <span class="gait-emoji" aria-hidden="true">🚶</span>
+            <span class="gait-label">Caminar</span>
           </button>
         </div>
       </footer>
     </div>
   </div>
 
-  <script type="module" src="./src/app.js?v=3"></script>
+  <script type="module" src="./src/app.js?v=4"></script>
 </body>
 </html>

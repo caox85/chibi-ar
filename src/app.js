@@ -109,7 +109,6 @@ const controls = createControls({
   joystickZone: document.getElementById('joystick-zone'),
   joystickThumb: document.getElementById('joystick-thumb'),
   gaitButton: document.getElementById('btn-gait'),
-  rollButton: document.getElementById('btn-roll'),
   danceButton: document.getElementById('btn-dance'),
   scaleUpBtn: document.getElementById('btn-scale-up'),
   scaleDownBtn: document.getElementById('btn-scale-down'),
@@ -118,10 +117,6 @@ const controls = createControls({
   onToggleRun: () => {
     const isRun = character.toggleRunMode();
     controls.setRunModeUI?.(isRun);
-  },
-  onRoll: () => {
-    if (!character.group.visible) return;
-    character.triggerRoll(controls.getInput(), camera);
   },
   onDance: () => {
     if (!character.group.visible) return;
@@ -141,11 +136,9 @@ const controls = createControls({
 controls.setRunModeUI?.(character.runMode);
 
 character.onActionStateChange = (type, label) => {
-  controls.setActiveActionUI(type === 'roll' || type === 'dance' ? type : null);
+  controls.setActiveActionUI(type === 'dance' ? 'dance' : null);
   if (type === 'wave') {
     setStatus('Saludando 👋');
-  } else if (type === 'roll') {
-    setStatus('Rodando 🤸');
   } else if (type === 'dance') {
     setStatus(`Bailando: ${label} 💃`);
   } else {
