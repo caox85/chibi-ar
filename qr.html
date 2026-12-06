@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de QR — Chibi AR</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #0b1120 80%);
+      color: #f8fafc;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: min(440px, 100%);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 24px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.55rem;
+    }
+    p {
+      margin: 0 0 18px;
+      color: #cbd5e1;
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+    label {
+      display: block;
+      text-align: left;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+    input[type="url"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+      font-size: 0.95rem;
+      outline: none;
+      margin-bottom: 18px;
+    }
+    input[type="url"]:focus {
+      border-color: #38bdf8;
+    }
+    .qr-frame {
+      display: inline-flex;
+      padding: 16px;
+      background: #ffffff;
+      border-radius: 18px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+      margin-bottom: 18px;
+    }
+    canvas {
+      display: block;
+      width: 240px;
+      height: 240px;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    button, a.btn {
+      appearance: none;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 18px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.12s ease;
+    }
+    button:active, a.btn:active {
+      transform: scale(0.96);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Código QR — Chibi AR</h1>
+    <p>Escanea este QR con la cámara de tu celular para abrir la experiencia WebAR sin instalar ninguna app.</p>
+
+    <label for="qr-url">URL de tu página HTTPS (GitHub Pages)</label>
+    <input id="qr-url" type="url" value="https://caox85.github.io/chibi-ar/" spellcheck="false" />
+
+    <div class="qr-frame">
+      <canvas id="qr-canvas" width="512" height="512"></canvas>
+    </div>
+
+    <div class="actions">
+      <button id="btn-download" class="btn-primary" type="button">Descargar QR (PNG)</button>
+      <a class="btn btn-secondary" href="./index.html">Abrir Chibi AR</a>
+    </div>
+  </main>
+
+  <script>
+    const urlInput = document.getElementById('qr-url');
+    const canvas = document.getElementById('qr-canvas');
+    const ctx = canvas.getContext('2d');
+    const downloadBtn = document.getElementById('btn-download');
+
+    function renderQR() {
+      const value = (urlInput.value || '').trim() || 'https://caox85.github.io/chibi-ar/';
+      const qr = qrcode(0, 'M');
+      qr.addData(value);
+      qr.make();
+
+      const count = qr.getModuleCount();
+      const margin = 4;
+      const totalModules = count + margin * 2;
+      const size = 512;
+      const cell = size / totalModules;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.fillStyle = '#0f172a';
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            const x = Math.floor((c + margin) * cell);
+            const y = Math.floor((r + margin) * cell);
+            const w = Math.ceil((c + margin + 1) * cell) - x;
+            const h = Math.ceil((r + margin + 1) * cell) - y;
+            ctx.fillRect(x, y, w, h);
+          }
+        }
+      }
+    }
+
+    urlInput.addEventListener('input', renderQR);
+
+    downloadBtn.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = 'chibi-ar-qr.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    renderQR();
+  </script>
+</body>
+</html>

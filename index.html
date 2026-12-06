@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Chibi AR — Realidad Aumentada Web</title>
+  <link rel="stylesheet" href="./src/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <video id="camera-feed" playsinline webkit-playsinline muted autoplay></video>
+  <div id="scene-container"></div>
+
+  <div id="ar-overlay">
+    <section id="start-screen" class="start-card" aria-live="polite">
+      <div class="badge">WebAR Sin Apps</div>
+      <h1>Chibi AR</h1>
+      <p id="mode-subtitle" class="subtitle">Detectando capacidades AR de tu dispositivo…</p>
+
+      <div class="progress-wrap" id="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <span id="progress-label" class="progress-label">Cargando modelo 3D (0%)…</span>
+      </div>
+
+      <button id="btn-start-ar" class="btn-primary" disabled>
+        Iniciar AR (Cámara)
+      </button>
+
+      <button id="btn-preview-3d" class="btn-link" disabled>
+        Probar en vista 3D (sin cámara)
+      </button>
+
+      <p id="start-error" class="error-msg hidden"></p>
+    </section>
+
+    <div id="hud" class="hud hidden">
+      <header class="top-bar">
+        <div id="status-pill" class="status-pill">Listo</div>
+        <div class="top-actions">
+          <button id="btn-scale-down" class="icon-btn" type="button" aria-label="Reducir tamaño" title="Más pequeño">−</button>
+          <button id="btn-scale-up" class="icon-btn" type="button" aria-label="Aumentar tamaño" title="Más grande">+</button>
+          <button id="btn-recenter" class="pill-btn" type="button">Centrar</button>
+          <button id="btn-exit" class="pill-btn danger" type="button">Salir</button>
+        </div>
+      </header>
+
+      <footer class="bottom-controls">
+        <div id="joystick-zone" class="joystick-zone" aria-label="Control de movimiento">
+          <div class="joystick-base">
+            <div id="joystick-thumb" class="joystick-thumb"></div>
+          </div>
+          <span class="control-hint">Mover</span>
+        </div>
+
+        <button id="btn-wave" class="wave-btn" type="button" aria-label="Saludar">
+          <span class="wave-emoji" aria-hidden="true">👋</span>
+          <span class="wave-label">Saludar</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

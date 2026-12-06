@@ -1,0 +1,8 @@
+# Raw Meshy.ai export (kept locally, not committed to GitHub Pages)
+Meshy_AI_*.glb
+
+# Python / OS artifacts
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
