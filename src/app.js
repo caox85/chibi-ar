@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ChibiCharacter } from './character.js';
 import { createControls } from './controls.js';
 
-const MODEL_URL = './models/chibi.glb?v=2';
+const MODEL_URL = './models/chibi.glb?v=3';
 
 const videoEl = document.getElementById('camera-feed');
 const containerEl = document.getElementById('scene-container');
@@ -108,20 +108,20 @@ function clearStartError() {
 const controls = createControls({
   joystickZone: document.getElementById('joystick-zone'),
   joystickThumb: document.getElementById('joystick-thumb'),
-  waveButton: document.getElementById('btn-wave'),
+  gaitButton: document.getElementById('btn-gait'),
   rollButton: document.getElementById('btn-roll'),
   danceButton: document.getElementById('btn-dance'),
   scaleUpBtn: document.getElementById('btn-scale-up'),
   scaleDownBtn: document.getElementById('btn-scale-down'),
   recenterBtn: document.getElementById('btn-recenter'),
   exitBtn: document.getElementById('btn-exit'),
-  onWave: () => {
-    if (!character.group.visible) return;
-    character.triggerWave(camera.position);
+  onToggleRun: () => {
+    const isRun = character.toggleRunMode();
+    controls.setRunModeUI?.(isRun);
   },
   onRoll: () => {
     if (!character.group.visible) return;
-    character.triggerRoll();
+    character.triggerRoll(controls.getInput(), camera);
   },
   onDance: () => {
     if (!character.group.visible) return;
@@ -138,12 +138,14 @@ const controls = createControls({
   },
 });
 
+controls.setRunModeUI?.(character.runMode);
+
 character.onActionStateChange = (type, label) => {
-  controls.setActiveActionUI(type);
+  controls.setActiveActionUI(type === 'roll' || type === 'dance' ? type : null);
   if (type === 'wave') {
     setStatus('Saludando 👋');
   } else if (type === 'roll') {
-    setStatus('Esquiva rodante 🤸');
+    setStatus('Rodando 🤸');
   } else if (type === 'dance') {
     setStatus(`Bailando: ${label} 💃`);
   } else {
@@ -177,7 +179,7 @@ function recenterCharacter() {
     -0.55,
     camera.position.z + forward.z * 2.0
   );
-  character.placeAt(targetPos, camera.position);
+  character.placeAt(targetPos, camera.position, { autoWave: true });
   gyro.baseAlpha = null;
   gyro.baseBeta = null;
 }
@@ -238,10 +240,10 @@ function handleWebXRSelect() {
   if (activeMode !== 'webxr' || xrPlaced || !reticle.visible) return;
   const pos = new THREE.Vector3().setFromMatrixPosition(reticle.matrix);
   const camPos = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
-  character.placeAt(pos, camPos);
   xrPlaced = true;
   reticle.visible = false;
   setDefaultStatus('Usa el joystick para moverlo');
+  character.placeAt(pos, camPos, { autoWave: true });
 }
 
 function handleWebXREnd() {
@@ -254,6 +256,7 @@ function handleWebXREnd() {
   character.cancelAction();
   character.group.visible = false;
   controls.resetStick();
+  controls.setRunModeUI?.(character.runMode);
   hudEl.classList.add('hidden');
   startScreenEl.classList.remove('hidden');
 }
@@ -317,10 +320,10 @@ async function startCameraAR() {
     window.addEventListener('deviceorientation', onDeviceOrientation);
   }
 
-  character.placeAt(new THREE.Vector3(0, -0.55, -2.0), camera.position);
+  setDefaultStatus('Cámara AR activa · Mueve al personaje');
+  character.placeAt(new THREE.Vector3(0, -0.55, -2.0), camera.position, { autoWave: true });
   startScreenEl.classList.add('hidden');
   hudEl.classList.remove('hidden');
-  setDefaultStatus('Cámara AR activa · Mueve al personaje');
 }
 
 function startPreview3D() {
@@ -334,10 +337,10 @@ function startPreview3D() {
   camera.position.set(0, 0.35, 0.4);
   camera.rotation.set(-0.18, 0, 0);
 
-  character.placeAt(new THREE.Vector3(0, -0.55, -1.9), camera.position);
+  setDefaultStatus('Vista 3D · Usa joystick/WASD');
+  character.placeAt(new THREE.Vector3(0, -0.55, -1.9), camera.position, { autoWave: true });
   startScreenEl.classList.add('hidden');
   hudEl.classList.remove('hidden');
-  setDefaultStatus('Vista 3D · Usa joystick/WASD y Saludar');
 }
 
 async function exitSession() {
@@ -364,6 +367,7 @@ async function exitSession() {
   document.body.classList.remove('preview-mode');
   character.cancelAction();
   character.group.visible = false;
+  controls.setRunModeUI?.(character.runMode);
   activeMode = null;
 
   hudEl.classList.add('hidden');

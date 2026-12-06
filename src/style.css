@@ -398,9 +398,15 @@ body.preview-mode {
   font-weight: 800;
 }
 
-.roll-btn {
-  background: linear-gradient(135deg, #06b6d4, #2563eb);
-  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.35);
+.gait-btn {
+  background: linear-gradient(135deg, #334155, #0f766e);
+  box-shadow: 0 10px 24px rgba(15, 118, 110, 0.35);
+}
+
+.gait-btn.is-running {
+  background: linear-gradient(135deg, #f59e0b, #ef4444);
+  box-shadow: 0 10px 24px rgba(245, 158, 11, 0.45);
+  border-color: rgba(255, 255, 255, 0.7);
 }
 
 .dance-btn {
@@ -408,17 +414,17 @@ body.preview-mode {
   box-shadow: 0 10px 24px rgba(236, 72, 153, 0.35);
 }
 
-.wave-btn {
-  pointer-events: auto;
-  touch-action: none;
-  appearance: none;
-  border: 2px solid rgba(255, 255, 255, 0.35);
+.roll-primary-btn {
   width: 82px;
   height: 82px;
   border-radius: 50%;
-  background: var(--wave-grad);
+  background: linear-gradient(135deg, #06b6d4, #2563eb);
+  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.42);
+  border: 2px solid rgba(255, 255, 255, 0.38);
   color: #ffffff;
-  box-shadow: 0 12px 28px rgba(239, 68, 68, 0.38);
+  pointer-events: auto;
+  touch-action: none;
+  appearance: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -428,21 +434,21 @@ body.preview-mode {
   transition: transform 0.12s ease, box-shadow 0.2s ease;
 }
 
-.wave-btn:active {
+.roll-primary-btn:active {
   transform: scale(0.91);
 }
 
-.wave-btn.waving,
+.roll-primary-btn.waving,
 .action-btn.waving {
   animation: wave-pulse 0.85s ease-in-out infinite;
 }
 
-.wave-emoji {
-  font-size: 1.75rem;
+.roll-emoji {
+  font-size: 1.65rem;
   line-height: 1;
 }
 
-.wave-label {
+.roll-label {
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.02em;

@@ -64,11 +64,14 @@ export class ChibiCharacter {
     this.actionTargetYaw = null;
     this.onActionStateChange = null;
 
-    this.hipsBone = null;
-    this.hipsRestX = 0;
-    this.hipsRestZ = 0;
-    this.rootMotionActive = false;
-    this.prevHips = null;
+    this.runMode = false;
+    this.rootMotionCurves = new Map();
+    this.activeCurveName = null;
+    this.prevCurveTime = 0;
+    this.idleTimer = 0;
+    this.nextAutoWaveDelay = 9 + Math.random() * 5;
+    this._lastInputMag = 0;
+    this._rollFinishedThisTick = false;
 
     this._camForward = new THREE.Vector3();
     this._camRight = new THREE.Vector3();
@@ -100,12 +103,6 @@ export class ChibiCharacter {
       }
     });
 
-    this.hipsBone = model.getObjectByName('mixamorig:Hips') || null;
-    if (this.hipsBone) {
-      this.hipsRestX = this.hipsBone.position.x;
-      this.hipsRestZ = this.hipsBone.position.z;
-    }
-
     this.group.add(model);
 
     // Soft contact shadow disc on the floor under the character's feet
@@ -125,7 +122,67 @@ export class ChibiCharacter {
     onProgress?.(100);
   }
 
+  _extractRootMotionCurves(clips) {
+    this.rootMotionCurves.clear();
+    for (const clip of clips) {
+      const key = clip.name.toLowerCase();
+      if (!ROOT_MOTION_CLIPS.has(key)) continue;
+
+      const track = clip.tracks.find(
+        (t) =>
+          t instanceof THREE.VectorKeyframeTrack &&
+          t.name.endsWith('.position') &&
+          /hips/i.test(t.name)
+      );
+      if (!track || track.times.length === 0 || track.values.length < track.times.length * 3) {
+        continue;
+      }
+
+      const count = track.times.length;
+      const times = Float32Array.from(track.times);
+      const x = new Float32Array(count);
+      const z = new Float32Array(count);
+      const x0 = track.values[0];
+      const z0 = track.values[2];
+
+      for (let i = 0; i < count; i++) {
+        const base = i * 3;
+        x[i] = track.values[base];
+        z[i] = track.values[base + 2];
+        track.values[base] = x0;
+        track.values[base + 2] = z0;
+      }
+
+      this.rootMotionCurves.set(key, { times, x, z });
+    }
+  }
+
+  _sampleRootCurve(curve, t) {
+    if (!curve || curve.times.length === 0) return { x: 0, z: 0 };
+    const { times, x, z } = curve;
+    const n = times.length;
+    if (n === 1 || t <= times[0]) return { x: x[0], z: z[0] };
+    if (t >= times[n - 1]) return { x: x[n - 1], z: z[n - 1] };
+
+    let lo = 0;
+    let hi = n - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (times[mid] <= t) lo = mid;
+      else hi = mid;
+    }
+
+    const t0 = times[lo];
+    const t1 = times[hi];
+    const alpha = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
+    return {
+      x: x[lo] + (x[hi] - x[lo]) * alpha,
+      z: z[lo] + (z[hi] - z[lo]) * alpha,
+    };
+  }
+
   _setupAnimations(model, clips) {
+    this._extractRootMotionCurves(clips);
     this.mixer = new THREE.AnimationMixer(model);
 
     const findClip = (name) =>
@@ -139,10 +196,10 @@ export class ChibiCharacter {
       return null;
     };
 
-    const makeOnceAction = (clip) => {
+    const makeOnceAction = (clip, clampWhenFinished = false) => {
       const action = this.mixer.clipAction(clip);
       action.setLoop(THREE.LoopOnce, 1);
-      action.clampWhenFinished = false;
+      action.clampWhenFinished = clampWhenFinished;
       return action;
     };
 
@@ -160,7 +217,7 @@ export class ChibiCharacter {
     this.actions.walk = this.walkActions[0] || null;
     if (runClip) this.actions.run = this.mixer.clipAction(runClip);
     if (waveClip) this.actions.wave = makeOnceAction(waveClip);
-    if (rollClip) this.actions.roll = makeOnceAction(rollClip);
+    if (rollClip) this.actions.roll = makeOnceAction(rollClip, true);
 
     this.danceEntries = [];
     for (const def of DANCE_DEFS) {
@@ -176,8 +233,19 @@ export class ChibiCharacter {
 
     this.mixer.addEventListener('finished', (e) => {
       if (e.action === this.currentAction && this.activeActionType !== null) {
+        const wasRoll = this.activeActionType === 'roll';
+        if (wasRoll) {
+          this._stepRollMotion(0);
+          this._rollFinishedThisTick = true;
+        } else if (this.activeActionType === 'dance' && this.activeCurveName) {
+          this._stepDanceMotion();
+        }
         this._clearActiveAction();
-        this._transitionTo(this.actions.idle, 'idle', CROSSFADE_SEC);
+        if (wasRoll && this._lastInputMag >= 0.12) {
+          this._transitionToLocomotion(0.14);
+        } else {
+          this._transitionTo(this.actions.idle, 'idle', wasRoll ? 0.2 : CROSSFADE_SEC);
+        }
       }
     });
 
@@ -191,8 +259,9 @@ export class ChibiCharacter {
   _clearActiveAction() {
     this.activeActionType = null;
     this.actionTargetYaw = null;
-    this.rootMotionActive = false;
-    this.prevHips = null;
+    this.activeCurveName = null;
+    this.prevCurveTime = 0;
+    this.idleTimer = 0;
     this.onActionStateChange?.(null, null);
   }
 
@@ -200,6 +269,15 @@ export class ChibiCharacter {
     if (this.activeActionType === null) return;
     this._clearActiveAction();
     this._transitionTo(this.actions.idle, 'idle', 0.12);
+  }
+
+  setRunMode(enabled) {
+    this.runMode = Boolean(enabled);
+    return this.runMode;
+  }
+
+  toggleRunMode() {
+    return this.setRunMode(!this.runMode);
   }
 
   _setTargetYawToward(cameraPos) {
@@ -212,15 +290,36 @@ export class ChibiCharacter {
     this.actionTargetYaw = Math.hypot(dx, dz) > 0.01 ? Math.atan2(dx, dz) : null;
   }
 
-  _transitionTo(nextAction, nextState, duration = CROSSFADE_SEC, forceRestart = false) {
+  _getCameraMoveVector(input, camera) {
+    if (!camera || !input) return null;
+    camera.getWorldDirection(this._camForward);
+    this._camForward.y = 0;
+    if (this._camForward.lengthSq() < 1e-6) {
+      this._camForward.set(0, 0, -1);
+    } else {
+      this._camForward.normalize();
+    }
+    this._camRight.crossVectors(this._camForward, this._up).normalize();
+
+    const moveX = this._camRight.x * input.x + this._camForward.x * input.y;
+    const moveZ = this._camRight.z * input.x + this._camForward.z * input.y;
+    if (Math.hypot(moveX, moveZ) < 1e-5) return null;
+    return { x: moveX, z: moveZ };
+  }
+
+  _transitionTo(
+    nextAction,
+    nextState,
+    duration = CROSSFADE_SEC,
+    forceRestart = false,
+    timeScale = 1
+  ) {
     if (!nextAction) return;
     if (this.currentAction === nextAction && !forceRestart) return;
 
-    this.prevHips = null;
-
     nextAction.enabled = true;
     nextAction.reset();
-    nextAction.setEffectiveTimeScale(1);
+    nextAction.setEffectiveTimeScale(timeScale);
     nextAction.setEffectiveWeight(1);
     nextAction.play();
 
@@ -230,6 +329,58 @@ export class ChibiCharacter {
 
     this.currentAction = nextAction;
     this.currentState = nextState;
+  }
+
+  _transitionToLocomotion(fadeDuration = CROSSFADE_SEC) {
+    const targetAnim = this.runMode ? 'run' : 'walk';
+    if (targetAnim === 'walk' && this.walkActions.length > 0 && this.currentState !== 'walk') {
+      this.actions.walk =
+        this.walkActions[Math.floor(Math.random() * this.walkActions.length)];
+    }
+    this._transitionTo(this.actions[targetAnim], targetAnim, fadeDuration);
+  }
+
+  _stepRollMotion(clampedDt) {
+    const rollAction = this.actions.roll;
+    if (!rollAction) return 0;
+
+    const rollTime = rollAction.time;
+    const curve = this.rootMotionCurves.get('roll_dodge_2');
+    let deltaDist = 0;
+    if (curve && rollTime > this.prevCurveTime) {
+      const p1 = this._sampleRootCurve(curve, this.prevCurveTime);
+      const p2 = this._sampleRootCurve(curve, rollTime);
+      deltaDist = Math.hypot(p2.x - p1.x, p2.z - p1.z) * 1.15;
+    }
+    if (this.runMode && clampedDt > 0 && deltaDist < 0.005 * clampedDt * 60) {
+      deltaDist = 1.6 * clampedDt;
+    }
+    this.prevCurveTime = rollTime;
+
+    if (deltaDist > 0) {
+      this.group.position.x += Math.sin(this.group.rotation.y) * deltaDist * this.scaleFactor;
+      this.group.position.z += Math.cos(this.group.rotation.y) * deltaDist * this.scaleFactor;
+    }
+    return rollTime;
+  }
+
+  _stepDanceMotion() {
+    if (!this.activeCurveName || !this.currentAction) return;
+    const curve = this.rootMotionCurves.get(this.activeCurveName);
+    if (!curve) return;
+
+    const t = this.currentAction.time;
+    if (t > this.prevCurveTime) {
+      const p1 = this._sampleRootCurve(curve, this.prevCurveTime);
+      const p2 = this._sampleRootCurve(curve, t);
+      const dx = p2.x - p1.x;
+      const dz = p2.z - p1.z;
+      const cosY = Math.cos(this.group.rotation.y);
+      const sinY = Math.sin(this.group.rotation.y);
+      this.group.position.x += (dx * cosY + dz * sinY) * this.scaleFactor;
+      this.group.position.z += (-dx * sinY + dz * cosY) * this.scaleFactor;
+    }
+    this.prevCurveTime = t;
   }
 
   setScale(nextScale) {
@@ -242,9 +393,10 @@ export class ChibiCharacter {
     return this.setScale(this.scaleFactor * factor);
   }
 
-  placeAt(position, lookAtPos) {
+  placeAt(position, lookAtPos, { autoWave = false } = {}) {
     this.group.position.copy(position);
-    this.prevHips = null;
+    this.idleTimer = 0;
+    this.prevCurveTime = 0;
     if (lookAtPos) {
       const dx = lookAtPos.x - position.x;
       const dz = lookAtPos.z - position.z;
@@ -253,28 +405,40 @@ export class ChibiCharacter {
       }
     }
     this.group.visible = true;
+    if (autoWave) {
+      this.triggerWave(lookAtPos);
+    }
   }
 
   triggerWave(cameraPos) {
     if (!this.actions.wave) return;
 
     this._setTargetYawToward(cameraPos);
-    this.rootMotionActive = false;
-    this.prevHips = null;
+    this.activeCurveName = null;
+    this.prevCurveTime = 0;
+    this.idleTimer = 0;
     this.activeActionType = 'wave';
     this.onActionStateChange?.('wave', null);
     this._transitionTo(this.actions.wave, 'wave', 0.18, true);
   }
 
-  triggerRoll() {
+  triggerRoll(input, camera) {
     if (!this.actions.roll) return;
 
+    if ((input?.magnitude ?? 0) >= 0.12 && camera) {
+      const move = this._getCameraMoveVector(input, camera);
+      if (move) {
+        this.group.rotation.y = Math.atan2(move.x, move.z);
+      }
+    }
+
     this.actionTargetYaw = null;
-    this.rootMotionActive = true;
-    this.prevHips = null;
+    this.activeCurveName = 'roll_dodge_2';
+    this.prevCurveTime = 0;
+    this.idleTimer = 0;
     this.activeActionType = 'roll';
     this.onActionStateChange?.('roll', null);
-    this._transitionTo(this.actions.roll, 'roll', 0.16, true);
+    this._transitionTo(this.actions.roll, 'roll', 0.14, true, 1.2);
   }
 
   triggerDance(cameraPos) {
@@ -290,8 +454,10 @@ export class ChibiCharacter {
     const entry = this.danceEntries[idx];
 
     this._setTargetYawToward(cameraPos);
-    this.rootMotionActive = ROOT_MOTION_CLIPS.has(entry.clipName.toLowerCase());
-    this.prevHips = null;
+    const clipKey = entry.clipName.toLowerCase();
+    this.activeCurveName = this.rootMotionCurves.has(clipKey) ? clipKey : null;
+    this.prevCurveTime = 0;
+    this.idleTimer = 0;
     this.activeActionType = 'dance';
     this.onActionStateChange?.('dance', entry.label);
     this._transitionTo(entry.action, 'dance', 0.18, true);
@@ -302,34 +468,55 @@ export class ChibiCharacter {
     if (!this.mixer) return;
 
     const clampedDt = Math.min(dt, 0.05);
-    this.mixer.update(clampedDt);
+    const mag = input?.magnitude ?? 0;
+    this._lastInputMag = mag;
+    this._rollFinishedThisTick = false;
 
-    if (this.rootMotionActive && this.hipsBone) {
-      const rx = this.hipsBone.position.x;
-      const rz = this.hipsBone.position.z;
-      if (this.prevHips !== null) {
-        const dx = rx - this.prevHips.x;
-        const dz = rz - this.prevHips.z;
-        const cosY = Math.cos(this.group.rotation.y);
-        const sinY = Math.sin(this.group.rotation.y);
-        this.group.position.x += (dx * cosY + dz * sinY) * this.scaleFactor;
-        this.group.position.z += (-dx * sinY + dz * cosY) * this.scaleFactor;
-      }
-      this.prevHips = { x: rx, z: rz };
-      this.hipsBone.position.x = this.hipsRestX;
-      this.hipsBone.position.z = this.hipsRestZ;
-    }
+    this.mixer.update(clampedDt);
 
     if (!this.group.visible) return;
 
-    const mag = input?.magnitude ?? 0;
+    if (this._rollFinishedThisTick) {
+      this.idleTimer = 0;
+      return;
+    }
 
-    // Interrupt one-shot action cleanly if user pushes the joystick
-    if (this.activeActionType !== null && mag >= 0.18) {
+    // Cancel wave or dance (never roll!) if user pushes the joystick
+    if (
+      (this.activeActionType === 'wave' || this.activeActionType === 'dance') &&
+      mag >= 0.18
+    ) {
       this._clearActiveAction();
     }
 
+    if (this.activeActionType === 'roll') {
+      this.idleTimer = 0;
+      const rollTime = this._stepRollMotion(clampedDt);
+      const duration = this.actions.roll.getClip().duration;
+
+      // Gentle steering during late recovery
+      if (rollTime >= duration * 0.65 && mag >= 0.12) {
+        const move = this._getCameraMoveVector(input, camera);
+        if (move) {
+          const targetYaw = Math.atan2(move.x, move.z);
+          const diff = shortestAngleDiff(this.group.rotation.y, targetYaw);
+          this.group.rotation.y += diff * Math.min(1, clampedDt * 6);
+        }
+      }
+
+      // Seamless early exit into walk/run when joystick is held
+      if (rollTime >= duration * 0.85 && mag >= 0.12) {
+        this._clearActiveAction();
+        this._transitionToLocomotion(0.14);
+      }
+      return;
+    }
+
     if (this.activeActionType !== null) {
+      this.idleTimer = 0;
+      if (this.activeActionType === 'dance') {
+        this._stepDanceMotion();
+      }
       if (this.actionTargetYaw !== null) {
         const diff = shortestAngleDiff(this.group.rotation.y, this.actionTargetYaw);
         this.group.rotation.y += diff * Math.min(1, clampedDt * 8);
@@ -341,42 +528,31 @@ export class ChibiCharacter {
       if (this.currentState !== 'idle') {
         this._transitionTo(this.actions.idle, 'idle', CROSSFADE_SEC);
       }
+      if (this.currentState === 'idle') {
+        this.idleTimer += clampedDt;
+        if (this.idleTimer >= this.nextAutoWaveDelay) {
+          this.triggerWave(camera?.position);
+          this.idleTimer = 0;
+          this.nextAutoWaveDelay = 10 + Math.random() * 5;
+        }
+      }
       return;
     }
 
-    const isRunning = mag >= 0.72;
-    const targetAnim = isRunning ? 'run' : 'walk';
-    if (this.currentState !== targetAnim) {
-      if (targetAnim === 'walk' && this.walkActions.length > 0) {
-        this.actions.walk =
-          this.walkActions[Math.floor(Math.random() * this.walkActions.length)];
-      }
-      this._transitionTo(this.actions[targetAnim], targetAnim, CROSSFADE_SEC);
-    }
+    this.idleTimer = 0;
+    this._transitionToLocomotion(CROSSFADE_SEC);
 
-    // Camera-relative horizontal movement vectors on XZ plane
-    camera.getWorldDirection(this._camForward);
-    this._camForward.y = 0;
-    if (this._camForward.lengthSq() < 1e-6) {
-      this._camForward.set(0, 0, -1);
-    } else {
-      this._camForward.normalize();
-    }
-    this._camRight.crossVectors(this._camForward, this._up).normalize();
+    const move = this._getCameraMoveVector(input, camera);
+    if (!move) return;
 
-    const moveX = this._camRight.x * input.x + this._camForward.x * input.y;
-    const moveZ = this._camRight.z * input.x + this._camForward.z * input.y;
-
-    const baseSpeed = isRunning ? 3.0 : 1.75;
+    const baseSpeed = this.runMode ? 3.2 : 1.75;
     const speed = baseSpeed * this.scaleFactor * Math.min(1, mag);
 
-    this.group.position.x += moveX * speed * clampedDt;
-    this.group.position.z += moveZ * speed * clampedDt;
+    this.group.position.x += move.x * speed * clampedDt;
+    this.group.position.z += move.z * speed * clampedDt;
 
-    if (Math.hypot(moveX, moveZ) > 0.001) {
-      const targetYaw = Math.atan2(moveX, moveZ);
-      const diff = shortestAngleDiff(this.group.rotation.y, targetYaw);
-      this.group.rotation.y += diff * Math.min(1, clampedDt * 10);
-    }
+    const targetYaw = Math.atan2(move.x, move.z);
+    const diff = shortestAngleDiff(this.group.rotation.y, targetYaw);
+    this.group.rotation.y += diff * Math.min(1, clampedDt * 10);
   }
 }

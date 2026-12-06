@@ -8,7 +8,7 @@
   />
   <meta name="theme-color" content="#0f172a" />
   <title>Chibi AR — Realidad Aumentada Web</title>
-  <link rel="stylesheet" href="./src/style.css?v=2" />
+  <link rel="stylesheet" href="./src/style.css?v=3" />
   <script type="importmap">
     {
       "imports": {
@@ -67,24 +67,24 @@
 
         <div class="action-cluster">
           <div class="action-row-secondary">
-            <button id="btn-roll" class="action-btn roll-btn" type="button" aria-label="Rodar">
-              <span class="action-emoji" aria-hidden="true">🤸</span>
-              <span class="action-label">Rodar</span>
+            <button id="btn-gait" class="action-btn gait-btn" type="button" aria-pressed="false" aria-label="Cambiar entre caminar y correr">
+              <span class="action-emoji" aria-hidden="true">🚶</span>
+              <span class="action-label">Caminar</span>
             </button>
             <button id="btn-dance" class="action-btn dance-btn" type="button" aria-label="Bailar">
               <span class="action-emoji" aria-hidden="true">💃</span>
               <span class="action-label">Bailar</span>
             </button>
           </div>
-          <button id="btn-wave" class="wave-btn" type="button" aria-label="Saludar">
-            <span class="wave-emoji" aria-hidden="true">👋</span>
-            <span class="wave-label">Saludar</span>
+          <button id="btn-roll" class="roll-primary-btn" type="button" aria-label="Rodar">
+            <span class="roll-emoji" aria-hidden="true">🤸</span>
+            <span class="roll-label">Rodar</span>
           </button>
         </div>
       </footer>
     </div>
   </div>
 
-  <script type="module" src="./src/app.js?v=2"></script>
+  <script type="module" src="./src/app.js?v=3"></script>
 </body>
 </html>

@@ -5,14 +5,14 @@
 export function createControls({
   joystickZone,
   joystickThumb,
-  waveButton,
+  gaitButton,
   rollButton,
   danceButton,
   scaleUpBtn,
   scaleDownBtn,
   recenterBtn,
   exitBtn,
-  onWave,
+  onToggleRun,
   onRoll,
   onDance,
   onScaleChange,
@@ -35,7 +35,7 @@ export function createControls({
 
   [
     joystickZone,
-    waveButton,
+    gaitButton,
     rollButton,
     danceButton,
     scaleUpBtn,
@@ -112,9 +112,9 @@ export function createControls({
     joystickZone.addEventListener('pointercancel', endHandler);
   }
 
-  waveButton?.addEventListener('click', (e) => {
+  gaitButton?.addEventListener('click', (e) => {
     e.stopPropagation();
-    onWave?.();
+    onToggleRun?.();
   });
 
   rollButton?.addEventListener('click', (e) => {
@@ -147,18 +147,18 @@ export function createControls({
     onExit?.();
   });
 
-  // Desktop keyboard fallback (WASD / Arrow keys + Space wave, R roll, B dance)
+  // Desktop keyboard fallback (WASD / Arrow keys + Space/R roll, B dance, Shift/C toggle run)
   const onKeyDown = (e) => {
-    if (e.code === 'Space') {
-      if (!e.repeat) onWave?.();
-      return;
-    }
-    if (e.code === 'KeyR') {
+    if (e.code === 'Space' || e.code === 'KeyR') {
       if (!e.repeat) onRoll?.();
       return;
     }
     if (e.code === 'KeyB') {
       if (!e.repeat) onDance?.();
+      return;
+    }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') {
+      if (!e.repeat) onToggleRun?.();
       return;
     }
     keysDown.add(e.code);
@@ -185,19 +185,28 @@ export function createControls({
 
     if (kx !== 0 || ky !== 0) {
       const len = Math.hypot(kx, ky);
-      const speedFactor = keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') ? 1.0 : 0.65;
       return {
-        x: (kx / len) * speedFactor,
-        y: (ky / len) * speedFactor,
-        magnitude: speedFactor,
+        x: kx / len,
+        y: ky / len,
+        magnitude: 1.0,
       };
     }
 
     return { x: 0, y: 0, magnitude: 0 };
   }
 
+  function setRunModeUI(isRunning) {
+    if (!gaitButton) return;
+    const running = Boolean(isRunning);
+    gaitButton.classList.toggle('is-running', running);
+    gaitButton.setAttribute('aria-pressed', String(running));
+    const emojiEl = gaitButton.querySelector('.action-emoji');
+    const labelEl = gaitButton.querySelector('.action-label');
+    if (emojiEl) emojiEl.textContent = running ? '🏃' : '🚶';
+    if (labelEl) labelEl.textContent = running ? 'Correr' : 'Caminar';
+  }
+
   function setActiveActionUI(actionType) {
-    waveButton?.classList.toggle('waving', actionType === 'wave');
     rollButton?.classList.toggle('waving', actionType === 'roll');
     danceButton?.classList.toggle('waving', actionType === 'dance');
   }
@@ -205,9 +214,7 @@ export function createControls({
   return {
     getInput,
     resetStick,
+    setRunModeUI,
     setActiveActionUI,
-    setWavingUI(isWaving) {
-      setActiveActionUI(isWaving ? 'wave' : null);
-    },
   };
 }
