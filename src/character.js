@@ -10,10 +10,14 @@ const DANCE_LABELS = {
   bubble_dance: 'Danza de la Burbuja',
   funnydancing_03: 'Divertido Baile 3',
   hip_hop_dance_2: 'Baile de Hip Hop 2',
+  hip_hop_dance_3: 'Baile de Hip Hop 3',
   all_night_dance: 'Baile Toda la Noche',
   boom_dance: 'Baile Boom',
   step_hip_hop_dance: 'Paso de Hip Hop',
   superlove_pop_dance: 'Baile Pop Superlove',
+  denim_pop_dance: 'Baile Denim Pop',
+  indoor_swing: 'Swing de Salón',
+  joyful_dance_with_hand_sway: 'Baile Alegre con Manos',
 };
 
 const NON_DANCE_CLIPS = new Set([
@@ -22,6 +26,7 @@ const NON_DANCE_CLIPS = new Set([
   'walking',
   'walk',
   'skip_forward',
+  'confident_strut',
   'running',
   'run',
   'saludo1',
@@ -239,12 +244,13 @@ export class ChibiCharacter {
     };
 
     const idleClip = findFirstClip(['Alert', 'Idle']) || clips[0] || null;
-    const walkClips = ['Walking', 'Skip_Forward'].map(findClip).filter(Boolean);
+    const walkClips = ['Walking', 'Skip_Forward', 'Confident_Strut'].map(findClip).filter(Boolean);
     if (walkClips.length === 0 && idleClip) {
       walkClips.push(idleClip);
     }
     const runClip = findFirstClip(['Running', 'Run']) || walkClips[0] || idleClip;
-    const waveClip = findFirstClip(['saludo3', 'saludo1', 'Wave', 'Greeting']) || null;
+    const primaryWaveClip = findFirstClip(['saludo3', 'saludo1', 'Wave', 'Greeting']) || null;
+    const waveClip = primaryWaveClip || findFirstClip(['Joyful_Dance_with_Hand_Sway']) || null;
     const rollClip = findClip('Roll_Dodge_2');
 
     if (idleClip) this.actions.idle = this.mixer.clipAction(idleClip);
@@ -254,7 +260,9 @@ export class ChibiCharacter {
     if (waveClip) this.actions.wave = makeOnceAction(waveClip);
     if (rollClip) this.actions.roll = makeOnceAction(rollClip, true);
 
-    const coreClips = new Set([idleClip, ...walkClips, runClip, waveClip, rollClip].filter(Boolean));
+    const coreClips = new Set(
+      [idleClip, ...walkClips, runClip, primaryWaveClip, rollClip].filter(Boolean)
+    );
     this.danceEntries = [];
     for (const clip of clips) {
       const key = clip.name.toLowerCase();

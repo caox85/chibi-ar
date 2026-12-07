@@ -21,6 +21,15 @@ export const CHARACTERS = [
     maxScale: 0.85,
     shadowSize: 1.6,
   },
+  {
+    id: 'abe',
+    name: 'Abe',
+    modelUrl: './models/abe.glb?v=1',
+    defaultScale: 0.27,
+    minScale: 0.1,
+    maxScale: 0.85,
+    shadowSize: 1.75,
+  },
 ];
 
 /**

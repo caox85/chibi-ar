@@ -1,5 +1,5 @@
-# Raw Meshy.ai export (kept locally, not committed to GitHub Pages)
-Meshy_AI_*.glb
+# Raw GLB exports in root (kept locally, not committed to GitHub Pages; models/*.glb stay tracked)
+/*.glb
 
 # Python / OS artifacts
 __pycache__/

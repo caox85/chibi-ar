@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ChibiCharacter } from './character.js';
-import { resolveCharacterFromURL } from './characters.js';
+import { ChibiCharacter } from './character.js?v=2';
+import { resolveCharacterFromURL } from './characters.js?v=2';
 import { createControls } from './controls.js';
 
 const activeCharConfig = resolveCharacterFromURL();
