@@ -8,7 +8,7 @@
   />
   <meta name="theme-color" content="#0f172a" />
   <title>Chibi AR — Realidad Aumentada Web</title>
-  <link rel="stylesheet" href="./src/style.css?v=7" />
+  <link rel="stylesheet" href="./src/style.css?v=8" />
   <script type="importmap">
     {
       "imports": {
@@ -29,15 +29,9 @@
     </div>
 
     <div id="party-fx" class="party-fx hidden" aria-hidden="true">
-      <div class="party-wash"></div>
+      <div class="party-wash wash-a"></div>
+      <div class="party-wash wash-b"></div>
       <div class="lights-garland lights-top">
-        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
-        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
-        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
-        <span class="bulb"></span><span class="bulb"></span>
-      </div>
-      <div class="lights-garland lights-bottom">
-        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
         <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
         <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
         <span class="bulb"></span><span class="bulb"></span>
@@ -87,16 +81,10 @@
         </div>
 
         <div class="action-cluster">
-          <div class="action-row-secondary">
-            <button id="btn-music" class="action-btn music-btn" type="button" aria-pressed="false" aria-label="Música">
-              <span class="action-emoji" aria-hidden="true">🎵</span>
-              <span class="action-label">Música</span>
-            </button>
-            <button id="btn-dance" class="action-btn dance-btn" type="button" aria-pressed="false" aria-label="Bailar">
-              <span class="action-emoji" aria-hidden="true">💃</span>
-              <span class="action-label">Bailar</span>
-            </button>
-          </div>
+          <button id="btn-dance" class="action-btn dance-btn" type="button" aria-pressed="false" aria-label="Bailar">
+            <span class="action-emoji" aria-hidden="true">💃</span>
+            <span class="action-label">Bailar</span>
+          </button>
           <button id="btn-gait" class="gait-primary-btn" type="button" aria-pressed="false" aria-label="Cambiar entre caminar y correr">
             <span class="gait-emoji" aria-hidden="true">🚶</span>
             <span class="gait-label">Caminar</span>
@@ -106,6 +94,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/app.js?v=9"></script>
+  <script type="module" src="./src/app.js?v=10"></script>
 </body>
 </html>

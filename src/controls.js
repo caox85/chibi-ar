@@ -6,14 +6,12 @@ export function createControls({
   joystickZone,
   joystickThumb,
   gaitButton,
-  musicButton,
   danceButton,
   scaleUpBtn,
   scaleDownBtn,
   recenterBtn,
   exitBtn,
   onToggleRun,
-  onToggleMusic,
   onDance,
   onScaleChange,
   onRecenter,
@@ -36,7 +34,6 @@ export function createControls({
   [
     joystickZone,
     gaitButton,
-    musicButton,
     danceButton,
     scaleUpBtn,
     scaleDownBtn,
@@ -117,11 +114,6 @@ export function createControls({
     onToggleRun?.();
   });
 
-  musicButton?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    onToggleMusic?.();
-  });
-
   danceButton?.addEventListener('click', (e) => {
     e.stopPropagation();
     onDance?.();
@@ -147,14 +139,10 @@ export function createControls({
     onExit?.();
   });
 
-  // Desktop keyboard fallback (WASD / Arrow keys + B dance, M music, Shift/C toggle run)
+  // Desktop keyboard fallback (WASD / Arrow keys + B dance, Shift/C toggle run)
   const onKeyDown = (e) => {
     if (e.code === 'KeyB') {
       if (!e.repeat) onDance?.();
-      return;
-    }
-    if (e.code === 'KeyM') {
-      if (!e.repeat) onToggleMusic?.();
       return;
     }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') {
@@ -206,15 +194,6 @@ export function createControls({
     if (labelEl) labelEl.textContent = running ? 'Correr' : 'Caminar';
   }
 
-  function setMusicUI(isPlaying) {
-    if (!musicButton) return;
-    const playing = Boolean(isPlaying);
-    musicButton.classList.toggle('is-playing', playing);
-    musicButton.setAttribute('aria-pressed', String(playing));
-    const emojiEl = musicButton.querySelector('.action-emoji');
-    if (emojiEl) emojiEl.textContent = playing ? '🔊' : '🎵';
-  }
-
   function setDanceModeUI(isDancing) {
     if (!danceButton) return;
     const active = Boolean(isDancing);
@@ -232,7 +211,6 @@ export function createControls({
     getInput,
     resetStick,
     setRunModeUI,
-    setMusicUI,
     setDanceModeUI,
     setActiveActionUI,
   };
