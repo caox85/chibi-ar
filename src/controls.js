@@ -215,8 +215,17 @@ export function createControls({
     if (emojiEl) emojiEl.textContent = playing ? '🔊' : '🎵';
   }
 
+  function setDanceModeUI(isDancing) {
+    if (!danceButton) return;
+    const active = Boolean(isDancing);
+    danceButton.classList.toggle('waving', active);
+    danceButton.setAttribute('aria-pressed', String(active));
+  }
+
   function setActiveActionUI(actionType) {
-    danceButton?.classList.toggle('waving', actionType === 'dance');
+    if (actionType === 'dance') {
+      setDanceModeUI(true);
+    }
   }
 
   return {
@@ -224,6 +233,7 @@ export function createControls({
     resetStick,
     setRunModeUI,
     setMusicUI,
+    setDanceModeUI,
     setActiveActionUI,
   };
 }

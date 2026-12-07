@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { ChibiCharacter } from './character.js?v=2';
+import { ChibiCharacter } from './character.js?v=3';
 import { resolveCharacterFromURL } from './characters.js?v=2';
-import { createControls } from './controls.js';
+import { createControls } from './controls.js?v=2';
 
 const activeCharConfig = resolveCharacterFromURL();
 
@@ -164,7 +164,7 @@ const controls = createControls({
   },
   onDance: () => {
     if (!character.group.visible) return;
-    character.triggerDance(camera.position);
+    character.toggleDanceMode(camera.position);
   },
   onScaleChange: (factor) => {
     character.multiplyScale(factor);
@@ -178,9 +178,13 @@ const controls = createControls({
 });
 
 controls.setRunModeUI?.(character.runMode);
+controls.setDanceModeUI?.(character.danceMode);
+
+character.onDanceModeChange = (enabled) => {
+  controls.setDanceModeUI?.(enabled);
+};
 
 character.onActionStateChange = (type, label) => {
-  controls.setActiveActionUI(type === 'dance' ? 'dance' : null);
   if (type === 'wave') {
     setStatus('Saludando 👋');
   } else if (type === 'dance') {
@@ -290,6 +294,7 @@ function handleWebXREnd() {
   reticle.visible = false;
   xrPlaced = false;
   activeMode = null;
+  character.setDanceMode(false);
   character.cancelAction();
   character.group.visible = false;
   setPartyMode(false);
@@ -403,6 +408,7 @@ async function exitSession() {
 
   previewGrid.visible = false;
   document.body.classList.remove('preview-mode');
+  character.setDanceMode(false);
   character.cancelAction();
   character.group.visible = false;
   setPartyMode(false);

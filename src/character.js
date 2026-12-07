@@ -89,8 +89,11 @@ export class ChibiCharacter {
     this.activeActionType = null;
     this.actionTargetYaw = null;
     this.onActionStateChange = null;
+    this.onDanceModeChange = null;
 
     this.runMode = false;
+    this.danceMode = false;
+    this._lastCameraPos = null;
     this.rootMotionCurves = new Map();
     this.activeCurveName = null;
     this.prevCurveTime = 0;
@@ -279,11 +282,18 @@ export class ChibiCharacter {
     this.mixer.addEventListener('finished', (e) => {
       if (e.action === this.currentAction && this.activeActionType !== null) {
         const wasRoll = this.activeActionType === 'roll';
+        const wasDance = this.activeActionType === 'dance';
         if (wasRoll) {
           this._stepRollMotion(0);
           this._rollFinishedThisTick = true;
-        } else if (this.activeActionType === 'dance' && this.activeCurveName) {
+        } else if (wasDance && this.activeCurveName) {
           this._stepDanceMotion();
+        }
+        if (wasDance && this.danceMode && this._lastInputMag < 0.12 && this.danceEntries.length > 0) {
+          this.activeCurveName = null;
+          this.prevCurveTime = 0;
+          this._startNextRandomDance(this._lastCameraPos, 0.24);
+          return;
         }
         this._clearActiveAction();
         if (wasRoll && this._lastInputMag >= 0.12) {
@@ -323,6 +333,27 @@ export class ChibiCharacter {
 
   toggleRunMode() {
     return this.setRunMode(!this.runMode);
+  }
+
+  setDanceMode(enabled, cameraPos = null) {
+    const next = Boolean(enabled) && this.danceEntries.length > 0;
+    this.danceMode = next;
+    this.onDanceModeChange?.(next);
+
+    if (next) {
+      if (this._lastInputMag < 0.12) {
+        this._startNextRandomDance(cameraPos || this._lastCameraPos);
+      }
+    } else if (this.activeActionType === 'dance') {
+      this._clearActiveAction();
+      this._transitionTo(this.actions.idle, 'idle', CROSSFADE_SEC);
+    }
+
+    return this.danceMode;
+  }
+
+  toggleDanceMode(cameraPos = null) {
+    return this.setDanceMode(!this.danceMode, cameraPos);
   }
 
   _setTargetYawToward(cameraPos) {
@@ -450,7 +481,9 @@ export class ChibiCharacter {
       }
     }
     this.group.visible = true;
-    if (autoWave) {
+    if (this.danceMode && this.danceEntries.length > 0) {
+      this._startNextRandomDance(lookAtPos);
+    } else if (autoWave) {
       this.triggerWave(lookAtPos);
     }
   }
@@ -486,7 +519,7 @@ export class ChibiCharacter {
     this._transitionTo(this.actions.roll, 'roll', 0.14, true, 1.2);
   }
 
-  triggerDance(cameraPos) {
+  _startNextRandomDance(cameraPos, fadeDuration = 0.18) {
     if (this.danceEntries.length === 0) return null;
 
     let idx = Math.floor(Math.random() * this.danceEntries.length);
@@ -505,12 +538,20 @@ export class ChibiCharacter {
     this.idleTimer = 0;
     this.activeActionType = 'dance';
     this.onActionStateChange?.('dance', entry.label);
-    this._transitionTo(entry.action, 'dance', 0.18, true);
+    this._transitionTo(entry.action, 'dance', fadeDuration, true);
     return entry.label;
+  }
+
+  triggerDance(cameraPos) {
+    this.setDanceMode(true, cameraPos);
   }
 
   update(dt, input, camera) {
     if (!this.mixer) return;
+
+    if (camera) {
+      this._lastCameraPos = camera.position;
+    }
 
     const clampedDt = Math.min(dt, 0.05);
     const mag = input?.magnitude ?? 0;
@@ -570,6 +611,10 @@ export class ChibiCharacter {
     }
 
     if (mag < 0.12) {
+      if (this.danceMode && this.danceEntries.length > 0) {
+        this._startNextRandomDance(camera?.position);
+        return;
+      }
       if (this.currentState !== 'idle') {
         this._transitionTo(this.actions.idle, 'idle', CROSSFADE_SEC);
       }
