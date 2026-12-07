@@ -8,6 +8,8 @@ const activeCharConfig = resolveCharacterFromURL();
 const videoEl = document.getElementById('camera-feed');
 const containerEl = document.getElementById('scene-container');
 const overlayEl = document.getElementById('ar-overlay');
+const partyAudioEl = document.getElementById('party-audio');
+const partyFxEl = document.getElementById('party-fx');
 const startScreenEl = document.getElementById('start-screen');
 const characterTitleEl = document.getElementById('character-title');
 const hudEl = document.getElementById('hud');
@@ -49,6 +51,11 @@ const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.55);
 fillLight.position.set(-2.0, 1.5, -1.5);
 scene.add(fillLight);
 
+// Festive 3D party lights (active only when music is playing)
+const partyLightA = new THREE.PointLight(0xff3b5c, 0, 8);
+const partyLightB = new THREE.PointLight(0x38bdf8, 0, 8);
+scene.add(partyLightA, partyLightB);
+
 // WebXR floor placement reticle
 const reticle = new THREE.Mesh(
   new THREE.RingGeometry(0.12, 0.16, 36).rotateX(-Math.PI / 2),
@@ -76,6 +83,7 @@ let xrPlaced = false;
 let mediaStream = null;
 let lastFrameTime = performance.now();
 let defaultStatusText = 'Listo';
+let musicPlaying = false;
 
 // Gyroscope state for iOS / non-WebXR camera passthrough
 const gyro = {
@@ -107,10 +115,41 @@ function clearStartError() {
   startErrorEl.classList.add('hidden');
 }
 
+function setPartyMode(active) {
+  if (!partyAudioEl) return;
+
+  if (active) {
+    musicPlaying = true;
+    partyFxEl?.classList.remove('hidden');
+    controls.setMusicUI?.(true);
+
+    partyAudioEl.pause();
+    partyAudioEl.currentTime = 0;
+    partyAudioEl.muted = false;
+    const playPromise = partyAudioEl.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch((err) => {
+        console.warn('Audio playback failed:', err);
+        setPartyMode(false);
+      });
+    }
+  } else {
+    musicPlaying = false;
+    partyAudioEl.pause();
+    partyAudioEl.currentTime = 0;
+    partyAudioEl.muted = true;
+    partyFxEl?.classList.add('hidden');
+    partyLightA.intensity = 0;
+    partyLightB.intensity = 0;
+    controls.setMusicUI?.(false);
+  }
+}
+
 const controls = createControls({
   joystickZone: document.getElementById('joystick-zone'),
   joystickThumb: document.getElementById('joystick-thumb'),
   gaitButton: document.getElementById('btn-gait'),
+  musicButton: document.getElementById('btn-music'),
   danceButton: document.getElementById('btn-dance'),
   scaleUpBtn: document.getElementById('btn-scale-up'),
   scaleDownBtn: document.getElementById('btn-scale-down'),
@@ -119,6 +158,9 @@ const controls = createControls({
   onToggleRun: () => {
     const isRun = character.toggleRunMode();
     controls.setRunModeUI?.(isRun);
+  },
+  onToggleMusic: () => {
+    setPartyMode(!musicPlaying);
   },
   onDance: () => {
     if (!character.group.visible) return;
@@ -250,6 +292,7 @@ function handleWebXREnd() {
   activeMode = null;
   character.cancelAction();
   character.group.visible = false;
+  setPartyMode(false);
   controls.resetStick();
   controls.setRunModeUI?.(character.runMode);
   hudEl.classList.add('hidden');
@@ -362,6 +405,7 @@ async function exitSession() {
   document.body.classList.remove('preview-mode');
   character.cancelAction();
   character.group.visible = false;
+  setPartyMode(false);
   controls.setRunModeUI?.(character.runMode);
   activeMode = null;
 
@@ -413,6 +457,21 @@ function renderLoop(now, frame) {
   if (activeMode) {
     const input = controls.getInput();
     character.update(dt, input, camera);
+
+    if (musicPlaying) {
+      const t = now * 0.001;
+      const hueA = (t * 0.28) % 1;
+      const hueB = (hueA + 0.5) % 1;
+      partyLightA.color.setHSL(hueA, 1, 0.58);
+      partyLightB.color.setHSL(hueB, 1, 0.58);
+      partyLightA.intensity = 2.2;
+      partyLightB.intensity = 2.2;
+
+      const base = character.group.position;
+      const r = 1.6 * character.scaleFactor + 0.5;
+      partyLightA.position.set(base.x + Math.cos(t * 2.1) * r, base.y + 1.2, base.z + Math.sin(t * 2.1) * r);
+      partyLightB.position.set(base.x + Math.cos(t * 2.1 + Math.PI) * r, base.y + 1.0, base.z + Math.sin(t * 2.1 + Math.PI) * r);
+    }
   }
 
   renderer.render(scene, camera);

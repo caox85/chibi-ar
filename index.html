@@ -8,7 +8,7 @@
   />
   <meta name="theme-color" content="#0f172a" />
   <title>Chibi AR — Realidad Aumentada Web</title>
-  <link rel="stylesheet" href="./src/style.css?v=5" />
+  <link rel="stylesheet" href="./src/style.css?v=6" />
   <script type="importmap">
     {
       "imports": {
@@ -21,8 +21,25 @@
 <body>
   <video id="camera-feed" playsinline webkit-playsinline muted autoplay></video>
   <div id="scene-container"></div>
+  <audio id="party-audio" src="./cancion.mp3" preload="auto" loop></audio>
 
   <div id="ar-overlay">
+    <div id="party-fx" class="party-fx hidden" aria-hidden="true">
+      <div class="party-wash"></div>
+      <div class="lights-garland lights-top">
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span>
+      </div>
+      <div class="lights-garland lights-bottom">
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+        <span class="bulb"></span><span class="bulb"></span>
+      </div>
+    </div>
+
     <section id="start-screen" class="start-card" aria-live="polite">
       <div class="badge">WebAR Sin Apps</div>
       <h1 id="character-title">Chibi AR</h1>
@@ -66,10 +83,16 @@
         </div>
 
         <div class="action-cluster">
-          <button id="btn-dance" class="action-btn dance-btn" type="button" aria-label="Bailar">
-            <span class="action-emoji" aria-hidden="true">💃</span>
-            <span class="action-label">Bailar</span>
-          </button>
+          <div class="action-row-secondary">
+            <button id="btn-music" class="action-btn music-btn" type="button" aria-pressed="false" aria-label="Música">
+              <span class="action-emoji" aria-hidden="true">🎵</span>
+              <span class="action-label">Música</span>
+            </button>
+            <button id="btn-dance" class="action-btn dance-btn" type="button" aria-label="Bailar">
+              <span class="action-emoji" aria-hidden="true">💃</span>
+              <span class="action-label">Bailar</span>
+            </button>
+          </div>
           <button id="btn-gait" class="gait-primary-btn" type="button" aria-pressed="false" aria-label="Cambiar entre caminar y correr">
             <span class="gait-emoji" aria-hidden="true">🚶</span>
             <span class="gait-label">Caminar</span>
@@ -79,6 +102,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/app.js?v=5"></script>
+  <script type="module" src="./src/app.js?v=6"></script>
 </body>
 </html>
