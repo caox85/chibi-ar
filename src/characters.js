@@ -29,6 +29,8 @@ export const CHARACTERS = [
     minScale: 0.1,
     maxScale: 0.85,
     shadowSize: 1.75,
+    landingImage: './assets/abe-bg.jpg?v=1',
+    minimalLanding: true,
   },
 ];
 

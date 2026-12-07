@@ -8,7 +8,7 @@
   />
   <meta name="theme-color" content="#0f172a" />
   <title>Chibi AR — Realidad Aumentada Web</title>
-  <link rel="stylesheet" href="./src/style.css?v=6" />
+  <link rel="stylesheet" href="./src/style.css?v=7" />
   <script type="importmap">
     {
       "imports": {
@@ -24,6 +24,10 @@
   <audio id="party-audio" src="./cancion.mp3" preload="auto" loop></audio>
 
   <div id="ar-overlay">
+    <div id="landing-bg" class="landing-bg hidden" aria-hidden="true">
+      <img id="landing-bg-img" alt="" />
+    </div>
+
     <div id="party-fx" class="party-fx hidden" aria-hidden="true">
       <div class="party-wash"></div>
       <div class="lights-garland lights-top">
@@ -102,6 +106,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/app.js?v=8"></script>
+  <script type="module" src="./src/app.js?v=9"></script>
 </body>
 </html>

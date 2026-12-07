@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ChibiCharacter } from './character.js?v=3';
-import { resolveCharacterFromURL } from './characters.js?v=2';
+import { resolveCharacterFromURL } from './characters.js?v=3';
 import { createControls } from './controls.js?v=2';
 
 const activeCharConfig = resolveCharacterFromURL();
@@ -10,6 +10,8 @@ const containerEl = document.getElementById('scene-container');
 const overlayEl = document.getElementById('ar-overlay');
 const partyAudioEl = document.getElementById('party-audio');
 const partyFxEl = document.getElementById('party-fx');
+const landingBgEl = document.getElementById('landing-bg');
+const landingBgImgEl = document.getElementById('landing-bg-img');
 const startScreenEl = document.getElementById('start-screen');
 const characterTitleEl = document.getElementById('character-title');
 const hudEl = document.getElementById('hud');
@@ -113,6 +115,13 @@ function showStartError(msg) {
 function clearStartError() {
   startErrorEl.textContent = '';
   startErrorEl.classList.add('hidden');
+}
+
+function setLandingVisible(visible) {
+  startScreenEl.classList.toggle('hidden', !visible);
+  if (activeCharConfig?.landingImage) {
+    landingBgEl?.classList.toggle('hidden', !visible);
+  }
 }
 
 function setPartyMode(active) {
@@ -266,7 +275,7 @@ async function startWebXR() {
     renderer.xr.setReferenceSpaceType('local');
     await renderer.xr.setSession(session);
 
-    startScreenEl.classList.add('hidden');
+    setLandingVisible(false);
     hudEl.classList.remove('hidden');
     character.group.visible = false;
     setDefaultStatus('Apunta al piso y toca para colocar al personaje');
@@ -301,7 +310,7 @@ function handleWebXREnd() {
   controls.resetStick();
   controls.setRunModeUI?.(character.runMode);
   hudEl.classList.add('hidden');
-  startScreenEl.classList.remove('hidden');
+  setLandingVisible(true);
 }
 
 async function startCameraAR() {
@@ -365,7 +374,7 @@ async function startCameraAR() {
 
   setDefaultStatus('Cámara AR activa · Mueve al personaje');
   character.placeAt(new THREE.Vector3(0, -0.55, -2.0), camera.position, { autoWave: true });
-  startScreenEl.classList.add('hidden');
+  setLandingVisible(false);
   hudEl.classList.remove('hidden');
 }
 
@@ -382,7 +391,7 @@ function startPreview3D() {
 
   setDefaultStatus('Vista 3D · Usa joystick/WASD');
   character.placeAt(new THREE.Vector3(0, -0.55, -1.9), camera.position, { autoWave: true });
-  startScreenEl.classList.add('hidden');
+  setLandingVisible(false);
   hudEl.classList.remove('hidden');
 }
 
@@ -416,7 +425,7 @@ async function exitSession() {
   activeMode = null;
 
   hudEl.classList.add('hidden');
-  startScreenEl.classList.remove('hidden');
+  setLandingVisible(true);
 }
 
 function renderLoop(now, frame) {
@@ -516,6 +525,17 @@ async function init() {
   document.title = `${activeCharConfig.name} — Chibi AR`;
   if (characterTitleEl) characterTitleEl.textContent = activeCharConfig.name;
 
+  if (activeCharConfig.landingImage && landingBgImgEl) {
+    landingBgImgEl.src = activeCharConfig.landingImage;
+    landingBgEl?.classList.remove('hidden');
+  }
+
+  const isMinimalLanding = Boolean(activeCharConfig.minimalLanding);
+  if (isMinimalLanding) {
+    startScreenEl.classList.add('minimal-landing');
+    startArBtn.textContent = 'Cargando… 0%';
+  }
+
   if (navigator.xr?.isSessionSupported) {
     try {
       webxrSupported = await navigator.xr.isSessionSupported('immersive-ar');
@@ -533,8 +553,15 @@ async function init() {
       progressFillEl.style.width = `${pct}%`;
       progressLabelEl.textContent =
         pct < 100 ? `Cargando modelo 3D (${pct}%)…` : 'Modelo 3D listo';
+      if (isMinimalLanding) {
+        startArBtn.textContent = pct < 100 ? `Cargando… ${pct}%` : 'Iniciar AR';
+      }
     });
 
+    if (isMinimalLanding) {
+      progressWrapEl.classList.add('loaded');
+      startArBtn.textContent = 'Iniciar AR';
+    }
     startArBtn.disabled = false;
     preview3dBtn.disabled = false;
   } catch (err) {
