@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Visor 3D AR</title>
+  <link rel="stylesheet" href="./src/obj-style.css?v=1" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <video id="camera-feed" playsinline webkit-playsinline muted autoplay></video>
+  <div id="scene-container"></div>
+
+  <div id="ar-overlay">
+    <section id="start-screen" class="start-card" aria-live="polite">
+      <div class="badge">Visor 3D AR</div>
+      <h1 id="model-title">Visor AR</h1>
+      <p id="mode-subtitle" class="subtitle">Detectando capacidades AR de tu dispositivo…</p>
+
+      <div class="progress-wrap" id="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <span id="progress-label" class="progress-label">Cargando modelo 3D (0%)…</span>
+      </div>
+
+      <button id="btn-start-ar" class="btn-primary" disabled>
+        Iniciar AR (Cámara)
+      </button>
+
+      <button id="btn-preview-3d" class="btn-link" disabled>
+        Probar en vista 3D (sin cámara)
+      </button>
+
+      <p id="start-error" class="error-msg hidden"></p>
+    </section>
+
+    <div id="hud" class="hud hidden">
+      <header class="top-bar">
+        <div id="status-pill" class="status-pill">Listo</div>
+        <div class="top-actions">
+          <button id="btn-reposition" class="pill-btn" type="button">Reposicionar</button>
+          <button id="btn-exit" class="pill-btn danger" type="button">Salir</button>
+        </div>
+      </header>
+
+      <footer class="bottom-dock">
+        <div id="resize-dock" class="resize-dock" aria-label="Control de tamaño">
+          <div class="resize-row">
+            <button id="btn-scale-down" class="icon-btn" type="button" aria-label="Reducir tamaño" title="Más pequeño">−</button>
+            <input
+              id="scale-slider"
+              class="scale-slider"
+              type="range"
+              min="0.1"
+              max="1.8"
+              step="0.01"
+              value="0.45"
+              aria-label="Tamaño del modelo"
+            />
+            <span id="scale-readout" class="scale-readout">100%</span>
+            <button id="btn-scale-up" class="icon-btn" type="button" aria-label="Aumentar tamaño" title="Más grande">+</button>
+          </div>
+          <span class="dock-hint">Arrastra para girar · Pellizca o desliza para tamaño</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="./src/obj-app.js?v=1"></script>
+</body>
+</html>

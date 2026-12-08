@@ -1,5 +1,6 @@
-# Raw GLB exports in root (kept locally, not committed to GitHub Pages; models/*.glb stay tracked)
+# Raw exports kept locally (not committed to GitHub Pages; models/*.glb & models/obj/*.glb stay tracked)
 /*.glb
+/obj/
 
 # Python / OS artifacts
 __pycache__/
