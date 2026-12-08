@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { resolveObjModelFromURL } from './obj-models.js?v=1';
+import { resolveObjModelFromURL } from './obj-models.js?v=2';
 
 const activeModelConfig = resolveObjModelFromURL();
 
@@ -15,6 +15,7 @@ const progressWrapEl = document.getElementById('progress-wrap');
 const progressFillEl = document.getElementById('progress-fill');
 const progressLabelEl = document.getElementById('progress-label');
 const startArBtn = document.getElementById('btn-start-ar');
+const cardArBtn = document.getElementById('btn-card-ar');
 const preview3dBtn = document.getElementById('btn-preview-3d');
 const startErrorEl = document.getElementById('start-error');
 const statusPillEl = document.getElementById('status-pill');
@@ -595,6 +596,11 @@ async function init() {
 
   document.title = `${activeModelConfig.name} — Visor AR`;
   if (modelTitleEl) modelTitleEl.textContent = activeModelConfig.name;
+
+  if (activeModelConfig.cardTarget && cardArBtn) {
+    cardArBtn.href = `./carta.html?m=${encodeURIComponent(activeModelConfig.id)}`;
+    cardArBtn.classList.remove('hidden');
+  }
 
   if (navigator.xr?.isSessionSupported) {
     try {

@@ -11,6 +11,9 @@ export const OBJ_MODELS = [
     minScale: 0.1,
     maxScale: 1.8,
     shadowSize: 1.15,
+    cardTarget: './targets/oscar.mind?v=1',
+    cardImage: './assets/cards/oscar-card.jpg?v=1',
+    cardScale: 0.65,
   },
 ];
 

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Carta AR — Figurina Virtual</title>
+  <link rel="stylesheet" href="./src/obj-style.css?v=2" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.150.1/examples/jsm/",
+        "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="mindar-container"></div>
+
+  <div id="ar-overlay">
+    <section id="start-screen" class="start-card" aria-live="polite">
+      <div class="badge">Carta AR · Figurina 3D</div>
+      <h1 id="model-title">Carta AR</h1>
+
+      <div id="card-preview-box" class="card-preview-box hidden">
+        <img id="card-preview-img" alt="Tarjeta de referencia" />
+      </div>
+
+      <p id="mode-subtitle" class="subtitle">
+        Apunta la cámara a tu tarjeta impresa para ver la figurina 3D encima y moverla con la carta.
+      </p>
+
+      <div class="progress-wrap" id="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <span id="progress-label" class="progress-label">Cargando modelo 3D (0%)…</span>
+      </div>
+
+      <button id="btn-start-carta" class="btn-card-ar" type="button" disabled>
+        🃏 Iniciar Carta AR
+      </button>
+
+      <a id="btn-floor-mode" class="btn-link" href="./visor.html">
+        Ir a Modo Suelo
+      </a>
+
+      <p id="start-error" class="error-msg hidden"></p>
+    </section>
+
+    <div id="hud" class="hud hidden">
+      <header class="top-bar">
+        <div id="status-pill" class="status-pill">Apunta a la tarjeta impresa</div>
+        <div class="top-actions">
+          <button id="btn-exit" class="pill-btn danger" type="button">Salir</button>
+        </div>
+      </header>
+
+      <div id="scan-guide" class="scan-guide" aria-hidden="true">
+        <div class="scan-frame">
+          <img id="scan-thumb" class="scan-thumb hidden" alt="" />
+        </div>
+        <div class="scan-caption">Apunta a la tarjeta impresa</div>
+      </div>
+
+      <footer class="bottom-dock">
+        <div id="resize-dock" class="resize-dock" aria-label="Control de tamaño">
+          <div class="resize-row">
+            <button id="btn-scale-down" class="icon-btn" type="button" aria-label="Reducir tamaño" title="Más pequeño">−</button>
+            <input
+              id="scale-slider"
+              class="scale-slider"
+              type="range"
+              min="0.2"
+              max="1.8"
+              step="0.01"
+              value="0.65"
+              aria-label="Tamaño de la figurina"
+            />
+            <span id="scale-readout" class="scale-readout">100%</span>
+            <button id="btn-scale-up" class="icon-btn" type="button" aria-label="Aumentar tamaño" title="Más grande">+</button>
+          </div>
+          <span class="dock-hint">Mueve la tarjeta · Arrastra para girar la figura</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="./src/carta-app.js?v=1"></script>
+</body>
+</html>

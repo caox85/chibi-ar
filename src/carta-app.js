@@ -1,0 +1,384 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MindARThree } from 'mindar-image-three';
+import { resolveObjModelFromURL } from './obj-models.js?v=2';
+
+const activeModelConfig = resolveObjModelFromURL();
+
+const mindarContainerEl = document.getElementById('mindar-container');
+const overlayEl = document.getElementById('ar-overlay');
+const startScreenEl = document.getElementById('start-screen');
+const modelTitleEl = document.getElementById('model-title');
+const cardPreviewBoxEl = document.getElementById('card-preview-box');
+const cardPreviewImgEl = document.getElementById('card-preview-img');
+const modeSubtitleEl = document.getElementById('mode-subtitle');
+const progressWrapEl = document.getElementById('progress-wrap');
+const progressFillEl = document.getElementById('progress-fill');
+const progressLabelEl = document.getElementById('progress-label');
+const startCartaBtn = document.getElementById('btn-start-carta');
+const floorModeBtn = document.getElementById('btn-floor-mode');
+const startErrorEl = document.getElementById('start-error');
+
+const hudEl = document.getElementById('hud');
+const statusPillEl = document.getElementById('status-pill');
+const scanGuideEl = document.getElementById('scan-guide');
+const scanThumbEl = document.getElementById('scan-thumb');
+const exitBtn = document.getElementById('btn-exit');
+const scaleSliderEl = document.getElementById('scale-slider');
+const scaleReadoutEl = document.getElementById('scale-readout');
+const scaleDownBtn = document.getElementById('btn-scale-down');
+const scaleUpBtn = document.getElementById('btn-scale-up');
+
+const defaultCardScale = activeModelConfig?.cardScale ?? 0.65;
+const minCardScale = 0.2;
+const maxCardScale = 1.8;
+
+let currentScale = defaultCardScale;
+let targetPopScale = 1;
+let currentPopScale = 1;
+let preloadedModel = null;
+let mindarThree = null;
+let arRunning = false;
+let targetVisible = false;
+
+const pedestalGroup = new THREE.Group();
+const standGroup = new THREE.Group();
+standGroup.rotation.x = Math.PI / 2;
+const spinGroup = new THREE.Group();
+standGroup.add(spinGroup);
+pedestalGroup.add(standGroup);
+
+if (scaleSliderEl) {
+  scaleSliderEl.min = String(minCardScale);
+  scaleSliderEl.max = String(maxCardScale);
+  scaleSliderEl.step = '0.01';
+  scaleSliderEl.value = String(defaultCardScale);
+}
+
+function setStatus(text) {
+  statusPillEl.textContent = text;
+}
+
+function showStartError(msg) {
+  startErrorEl.textContent = msg;
+  startErrorEl.classList.remove('hidden');
+}
+
+function clearStartError() {
+  startErrorEl.textContent = '';
+  startErrorEl.classList.add('hidden');
+}
+
+function setFigurineScale(nextScale) {
+  currentScale = THREE.MathUtils.clamp(nextScale, minCardScale, maxCardScale);
+  spinGroup.scale.setScalar(currentScale);
+  if (scaleSliderEl) {
+    scaleSliderEl.value = currentScale.toFixed(2);
+  }
+  if (scaleReadoutEl) {
+    const pct = Math.round((currentScale / defaultCardScale) * 100);
+    scaleReadoutEl.textContent = `${pct}%`;
+  }
+  return currentScale;
+}
+
+setFigurineScale(defaultCardScale);
+
+function createCollectorBaseTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const half = size / 2;
+
+  const grad = ctx.createRadialGradient(half, half, 12, half, half, half);
+  grad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+  grad.addColorStop(0.58, 'rgba(245, 158, 11, 0.36)');
+  grad.addColorStop(0.84, 'rgba(56, 189, 248, 0.72)');
+  grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(half, half, half * 0.76, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+// 1-finger horizontal drag to spin figurine + 2-finger pinch to resize
+const activePointers = new Map();
+let dragLastX = null;
+let pinchStartDist = null;
+let pinchStartScale = defaultCardScale;
+
+function getPinchDistance() {
+  const pts = Array.from(activePointers.values());
+  if (pts.length < 2) return 0;
+  return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+}
+
+overlayEl.addEventListener('pointerdown', (e) => {
+  if (!arRunning) return;
+  if (e.target !== overlayEl && e.target !== hudEl && e.target !== scanGuideEl) return;
+
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 1) {
+    dragLastX = e.clientX;
+    pinchStartDist = null;
+  } else if (activePointers.size === 2) {
+    dragLastX = null;
+    pinchStartDist = getPinchDistance();
+    pinchStartScale = currentScale;
+  }
+});
+
+overlayEl.addEventListener(
+  'pointermove',
+  (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1 && dragLastX !== null) {
+      const dx = e.clientX - dragLastX;
+      dragLastX = e.clientX;
+      spinGroup.rotation.y += dx * 0.012;
+    } else if (activePointers.size === 2 && pinchStartDist && pinchStartDist > 0) {
+      const dist = getPinchDistance();
+      setFigurineScale(pinchStartScale * (dist / pinchStartDist));
+    }
+  },
+  { passive: true }
+);
+
+function removePointer(e) {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size === 1) {
+    const [remaining] = activePointers.values();
+    dragLastX = remaining.x;
+    pinchStartDist = null;
+  } else if (activePointers.size === 0) {
+    dragLastX = null;
+    pinchStartDist = null;
+  }
+}
+
+overlayEl.addEventListener('pointerup', removePointer);
+overlayEl.addEventListener('pointercancel', removePointer);
+
+scaleSliderEl?.addEventListener('input', () => {
+  setFigurineScale(parseFloat(scaleSliderEl.value));
+});
+
+scaleDownBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setFigurineScale(currentScale / 1.15);
+});
+
+scaleUpBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setFigurineScale(currentScale * 1.15);
+});
+
+exitBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  stopCartaAR();
+});
+
+async function startCartaAR() {
+  if (!preloadedModel || !activeModelConfig?.cardTarget) return;
+  clearStartError();
+  startCartaBtn.disabled = true;
+
+  try {
+    mindarThree = new MindARThree({
+      container: mindarContainerEl,
+      imageTargetSrc: activeModelConfig.cardTarget,
+      uiLoading: 'no',
+      uiScanning: 'no',
+      uiError: 'no',
+      filterMinCF: 0.0005,
+      filterBeta: 0.005,
+    });
+
+    const { renderer, scene, camera } = mindarThree;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x64748b, 1.35);
+    hemiLight.position.set(0, 2, 2);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    keyLight.position.set(1.5, 2.5, 3.0);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.6);
+    fillLight.position.set(-2.0, -1.0, 2.0);
+    scene.add(fillLight);
+
+    const anchor = mindarThree.addAnchor(0);
+    anchor.group.add(pedestalGroup);
+
+    anchor.onTargetFound = () => {
+      targetVisible = true;
+      currentPopScale = 0.25;
+      targetPopScale = 1;
+      scanGuideEl.classList.add('hidden');
+      setStatus('¡Tarjeta detectada! Mueve la carta libremente');
+    };
+
+    anchor.onTargetLost = () => {
+      targetVisible = false;
+      scanGuideEl.classList.remove('hidden');
+      setStatus('Apunta a la tarjeta impresa');
+    };
+
+    await mindarThree.start();
+
+    arRunning = true;
+    targetVisible = false;
+    startScreenEl.classList.add('hidden');
+    hudEl.classList.remove('hidden');
+    scanGuideEl.classList.remove('hidden');
+    setStatus('Apunta a la tarjeta impresa');
+
+    let lastTime = performance.now();
+    renderer.setAnimationLoop((now) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (targetVisible && Math.abs(targetPopScale - currentPopScale) > 0.002) {
+        currentPopScale += (targetPopScale - currentPopScale) * Math.min(1, dt * 10);
+        pedestalGroup.scale.setScalar(currentPopScale);
+      } else if (targetVisible) {
+        pedestalGroup.scale.setScalar(1);
+      }
+
+      renderer.render(scene, camera);
+    });
+  } catch (err) {
+    console.error('MindAR error:', err);
+    await stopCartaAR();
+    showStartError(
+      'No se pudo iniciar la cámara para Carta AR. Verifica permisos y conexión HTTPS.'
+    );
+  } finally {
+    startCartaBtn.disabled = false;
+  }
+}
+
+async function stopCartaAR() {
+  arRunning = false;
+  targetVisible = false;
+  activePointers.clear();
+
+  if (mindarThree) {
+    try {
+      mindarThree.renderer.setAnimationLoop(null);
+      mindarThree.stop();
+    } catch {
+      // Ignore cleanup errors
+    }
+    mindarThree = null;
+  }
+
+  mindarContainerEl.innerHTML = '';
+  hudEl.classList.add('hidden');
+  startScreenEl.classList.remove('hidden');
+}
+
+async function loadFigurine(url) {
+  const loader = new GLTFLoader();
+  const gltf = await new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      resolve,
+      (xhr) => {
+        if (xhr.lengthComputable) {
+          const pct = Math.min(100, Math.round((xhr.loaded / xhr.total) * 100));
+          progressFillEl.style.width = `${pct}%`;
+          progressLabelEl.textContent =
+            pct < 100 ? `Cargando modelo 3D (${pct}%)…` : 'Figurina lista';
+        }
+      },
+      reject
+    );
+  });
+
+  preloadedModel = gltf.scene;
+  preloadedModel.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = false;
+      obj.receiveShadow = false;
+    }
+  });
+
+  spinGroup.clear();
+  spinGroup.add(preloadedModel);
+  spinGroup.rotation.set(0, 0, 0);
+  setFigurineScale(defaultCardScale);
+
+  const baseSize = (activeModelConfig?.shadowSize ?? 1.15) * 0.72;
+  const baseDisc = new THREE.Mesh(
+    new THREE.PlaneGeometry(baseSize, baseSize),
+    new THREE.MeshBasicMaterial({
+      map: createCollectorBaseTexture(),
+      transparent: true,
+      depthWrite: false,
+    })
+  );
+  baseDisc.position.z = 0.004;
+  pedestalGroup.add(baseDisc);
+
+  progressFillEl.style.width = '100%';
+  progressLabelEl.textContent = 'Figurina lista';
+}
+
+startCartaBtn?.addEventListener('click', startCartaAR);
+
+async function init() {
+  if (!activeModelConfig || !activeModelConfig.cardTarget) {
+    document.title = 'Carta AR no disponible';
+    if (modelTitleEl) modelTitleEl.textContent = 'Carta no válida';
+    modeSubtitleEl.textContent = 'Este enlace no tiene una Carta AR configurada.';
+    progressWrapEl.classList.add('hidden');
+    startCartaBtn.disabled = true;
+    showStartError('Código QR no válido. Escanea el código QR de la carta.');
+    return;
+  }
+
+  document.title = `${activeModelConfig.name} — Carta AR`;
+  if (modelTitleEl) modelTitleEl.textContent = `${activeModelConfig.name} · Carta AR`;
+  if (floorModeBtn) {
+    floorModeBtn.href = `./visor.html?m=${encodeURIComponent(activeModelConfig.id)}`;
+  }
+
+  if (activeModelConfig.cardImage) {
+    if (cardPreviewImgEl) {
+      cardPreviewImgEl.src = activeModelConfig.cardImage;
+      cardPreviewBoxEl?.classList.remove('hidden');
+    }
+    if (scanThumbEl) {
+      scanThumbEl.src = activeModelConfig.cardImage;
+      scanThumbEl.classList.remove('hidden');
+    }
+  }
+
+  try {
+    await loadFigurine(activeModelConfig.modelUrl);
+    startCartaBtn.disabled = false;
+  } catch (err) {
+    console.error('Figurine load error:', err);
+    progressWrapEl.classList.add('hidden');
+    showStartError(`No se pudo cargar la figurina (${activeModelConfig.modelUrl}).`);
+  }
+}
+
+init();

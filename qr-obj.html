@@ -152,20 +152,25 @@
   </div>
 
   <script type="module">
-    import { OBJ_MODELS } from './src/obj-models.js?v=1';
+    import { OBJ_MODELS } from './src/obj-models.js?v=2';
 
     const baseInput = document.getElementById('base-url');
     const gridEl = document.getElementById('qr-grid');
 
-    function buildModelUrl(baseRaw, id) {
-      const cleaned = (baseRaw || '').trim() || 'https://caox85.github.io/chibi-ar/visor.html';
+    function buildModelUrl(baseRaw, id, isCard = false) {
+      const fallback = 'https://caox85.github.io/chibi-ar/visor.html';
+      const cleaned = (baseRaw || '').trim() || fallback;
       try {
         const u = new URL(cleaned);
+        if (isCard) {
+          u.pathname = u.pathname.replace(/[^/]*$/, 'carta.html');
+        }
         u.searchParams.set('m', id);
         return u.toString();
       } catch {
-        const sep = cleaned.includes('?') ? '&' : '?';
-        return `${cleaned}${sep}m=${encodeURIComponent(id)}`;
+        const target = isCard ? cleaned.replace(/[^/]*$/, 'carta.html') : cleaned;
+        const sep = target.includes('?') ? '&' : '?';
+        return `${target}${sep}m=${encodeURIComponent(id)}`;
       }
     }
 
@@ -198,16 +203,18 @@
       }
     }
 
-    const cards = OBJ_MODELS.map((model) => {
+    const cards = [];
+
+    function createQRCard({ model, isCard }) {
       const card = document.createElement('section');
       card.className = 'qr-card';
 
       const badge = document.createElement('span');
       badge.className = 'model-badge';
-      badge.textContent = `?m=${model.id}`;
+      badge.textContent = isCard ? `🃏 Carta AR · ?m=${model.id}` : `Modo Suelo · ?m=${model.id}`;
 
       const title = document.createElement('h2');
-      title.textContent = model.name;
+      title.textContent = isCard ? `${model.name} (Carta AR)` : model.name;
 
       const frame = document.createElement('div');
       frame.className = 'qr-frame';
@@ -228,27 +235,36 @@
       dlBtn.textContent = 'Descargar QR (PNG)';
       dlBtn.addEventListener('click', () => {
         const link = document.createElement('a');
-        link.download = `qr-${model.id}.png`;
+        link.download = isCard ? `qr-${model.id}-carta.png` : `qr-${model.id}.png`;
         link.href = canvas.toDataURL('image/png');
         link.click();
       });
 
       const testLink = document.createElement('a');
       testLink.className = 'btn btn-secondary';
-      testLink.href = `./visor.html?m=${encodeURIComponent(model.id)}`;
-      testLink.textContent = 'Probar enlace';
+      testLink.href = isCard
+        ? `./carta.html?m=${encodeURIComponent(model.id)}`
+        : `./visor.html?m=${encodeURIComponent(model.id)}`;
+      testLink.textContent = isCard ? 'Probar Carta AR' : 'Probar enlace';
 
       actions.append(dlBtn, testLink);
       card.append(badge, title, frame, urlText, actions);
       gridEl.appendChild(card);
 
-      return { model, canvas, urlText };
-    });
+      cards.push({ model, isCard, canvas, urlText });
+    }
+
+    for (const model of OBJ_MODELS) {
+      createQRCard({ model, isCard: false });
+      if (model.cardTarget) {
+        createQRCard({ model, isCard: true });
+      }
+    }
 
     function renderAll() {
       const base = baseInput.value;
       for (const item of cards) {
-        const fullUrl = buildModelUrl(base, item.model.id);
+        const fullUrl = buildModelUrl(base, item.model.id, item.isCard);
         item.urlText.textContent = fullUrl;
         drawQR(item.canvas, fullUrl);
       }
