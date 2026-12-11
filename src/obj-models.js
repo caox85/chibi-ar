@@ -30,6 +30,9 @@ export const OBJ_MODELS = [
     printableDiameterCm: 7,
     canonicalCardUrl: 'https://caox85.github.io/chibi-ar/carta.html?m=lety',
     cardScale: 0.65,
+    cardRotationX: 0,
+    cardCenterY: -0.95,
+    cardLiftZ: 0.42,
     missTolerance: 8,
     cardBadge: 'Tapa QR AR · Figurina 3D',
     cardSubtitle:

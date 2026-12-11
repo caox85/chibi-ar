@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MindARThree } from 'mindar-image-three';
-import { resolveObjModelFromURL } from './obj-models.js?v=3';
+import { resolveObjModelFromURL } from './obj-models.js?v=4';
 
 const activeModelConfig = resolveObjModelFromURL();
 
@@ -36,6 +36,9 @@ const scaleUpBtn = document.getElementById('btn-scale-up');
 const defaultCardScale = activeModelConfig?.cardScale ?? 0.65;
 const minCardScale = 0.2;
 const maxCardScale = 1.8;
+const cardRotationX = activeModelConfig?.cardRotationX ?? Math.PI / 2;
+const cardCenterY = activeModelConfig?.cardCenterY ?? 0;
+const cardLiftZ = activeModelConfig?.cardLiftZ ?? 0;
 const cardPromptText = activeModelConfig?.cardPrompt || 'Apunta a la tarjeta impresa';
 const cardFoundStatusText =
   activeModelConfig?.cardFoundStatus || '¡Tarjeta detectada! Mueve la carta libremente';
@@ -54,7 +57,7 @@ let targetVisible = false;
 
 const pedestalGroup = new THREE.Group();
 const standGroup = new THREE.Group();
-standGroup.rotation.x = Math.PI / 2;
+standGroup.rotation.x = cardRotationX;
 const spinGroup = new THREE.Group();
 standGroup.add(spinGroup);
 pedestalGroup.add(standGroup);
@@ -83,6 +86,7 @@ function clearStartError() {
 function setFigurineScale(nextScale) {
   currentScale = THREE.MathUtils.clamp(nextScale, minCardScale, maxCardScale);
   spinGroup.scale.setScalar(currentScale);
+  spinGroup.position.z = cardLiftZ * currentScale;
   if (scaleSliderEl) {
     scaleSliderEl.value = currentScale.toFixed(2);
   }
@@ -508,6 +512,7 @@ async function loadFigurine(url) {
   });
 
   spinGroup.clear();
+  preloadedModel.position.set(0, cardCenterY, 0);
   spinGroup.add(preloadedModel);
   spinGroup.rotation.set(0, 0, 0);
   setFigurineScale(defaultCardScale);

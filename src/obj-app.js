@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { resolveObjModelFromURL } from './obj-models.js?v=3';
+import { resolveObjModelFromURL } from './obj-models.js?v=4';
 
 const activeModelConfig = resolveObjModelFromURL();
 
