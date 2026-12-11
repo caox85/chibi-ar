@@ -179,6 +179,9 @@ body.preview-mode {
 }
 
 .btn-card-ar {
+  appearance: none;
+  border: none;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -191,11 +194,19 @@ body.preview-mode {
   color: #ffffff;
   background: linear-gradient(135deg, #f59e0b, #ea580c);
   box-shadow: 0 10px 24px rgba(245, 158, 11, 0.35);
-  transition: transform 0.12s ease;
+  transition: transform 0.12s ease, opacity 0.15s ease;
 }
 
-.btn-card-ar:active {
+.btn-card-ar:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+.btn-card-ar:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+  transform: none;
+  box-shadow: none;
 }
 
 a.btn-link {
@@ -423,10 +434,16 @@ a.btn-link {
   overflow: hidden;
 }
 
-#mindar-container video,
+#mindar-container video {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+}
+
 #mindar-container canvas {
-  position: absolute !important;
-  inset: 0 !important;
+  position: absolute;
+  left: 0;
+  top: 0;
 }
 
 .card-preview-box {

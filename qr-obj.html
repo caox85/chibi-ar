@@ -135,14 +135,145 @@
       color: #f8fafc;
       border: 1px solid rgba(255, 255, 255, 0.18);
     }
+    .btn-print {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+    }
+    .qr-card.canonical-card {
+      border-color: rgba(245, 158, 11, 0.45);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(245, 158, 11, 0.16);
+    }
+    .model-badge.canonical {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.42);
+    }
+    .canonical-frame {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 240px;
+      height: 240px;
+      padding: 8px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px dashed rgba(148, 163, 184, 0.65);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+    }
+    .canonical-img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 50%;
+    }
+    .card-note {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      color: #fde68a;
+      font-size: 0.78rem;
+      line-height: 1.42;
+      text-align: left;
+    }
+    .card-note code {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    /* Dedicated exact-scale print sheet (hidden on screen) */
+    #print-sheet {
+      display: none;
+    }
+
+    @media print {
+      @page {
+        margin: 1.5cm;
+      }
+      html,
+      body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        min-height: auto !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .wrap {
+        display: none !important;
+      }
+      #print-sheet {
+        display: flex !important;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6mm;
+        width: 100%;
+        padding-top: 6mm;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        color: #0f172a;
+      }
+      .print-title {
+        margin: 0;
+        font-size: 12pt;
+        font-weight: 700;
+      }
+      .print-instructions {
+        margin: 0;
+        font-size: 9pt;
+        color: #334155;
+        text-align: center;
+      }
+      .print-circle-wrap {
+        width: var(--print-diameter, 7cm);
+        height: var(--print-diameter, 7cm);
+        border-radius: 50%;
+        border: 0.35mm dashed #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        box-sizing: border-box;
+        background: #ffffff;
+      }
+      .print-circle-wrap img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 50%;
+      }
+      .print-ruler {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.5mm;
+        margin-top: 4mm;
+      }
+      .print-ruler-bar {
+        width: 5cm;
+        height: 2.5mm;
+        border-left: 0.4mm solid #0f172a;
+        border-right: 0.4mm solid #0f172a;
+        border-bottom: 0.4mm solid #0f172a;
+        box-sizing: border-box;
+      }
+      .print-ruler-label {
+        font-size: 8pt;
+        color: #475569;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header class="header-card">
-      <h1>Códigos QR — Visor 3D Estático</h1>
+      <h1>Códigos QR — Visor 3D Estático y Tapas AR</h1>
       <p class="lead">
-        Cada modelo estático (convertido desde <code>.obj</code>) se abre en el visor AR exclusivo mediante su código QR, con colocación en el piso y control de tamaño.
+        Cada modelo estático se abre en el visor AR de piso (<code>visor.html</code>) o en su modo Carta / Tapa QR AR (<code>carta.html</code>). Para las tapas circulares oficiales, usa la descarga PNG o la impresión a escala real.
       </p>
       <label for="base-url">URL base del visor HTTPS (GitHub Pages)</label>
       <input id="base-url" type="url" value="https://caox85.github.io/chibi-ar/visor.html" spellcheck="false" />
@@ -151,11 +282,14 @@
     <main id="qr-grid" class="qr-grid"></main>
   </div>
 
+  <section id="print-sheet" aria-hidden="true"></section>
+
   <script type="module">
-    import { OBJ_MODELS } from './src/obj-models.js?v=2';
+    import { OBJ_MODELS } from './src/obj-models.js?v=3';
 
     const baseInput = document.getElementById('base-url');
     const gridEl = document.getElementById('qr-grid');
+    const printSheetEl = document.getElementById('print-sheet');
 
     function buildModelUrl(baseRaw, id, isCard = false) {
       const fallback = 'https://caox85.github.io/chibi-ar/visor.html';
@@ -254,10 +388,139 @@
       cards.push({ model, isCard, canvas, urlText });
     }
 
+    function printCanonicalCard(model) {
+      const diameter = model.printableDiameterCm || 7;
+      const imgSrc = model.printableCardImage || model.cardImage;
+      if (!printSheetEl || !imgSrc) return;
+
+      printSheetEl.innerHTML = '';
+      printSheetEl.style.setProperty('--print-diameter', `${diameter}cm`);
+
+      const title = document.createElement('p');
+      title.className = 'print-title';
+      title.textContent = `${model.name} — Tapa QR AR (${diameter} cm)`;
+
+      const instructions = document.createElement('p');
+      instructions.className = 'print-instructions';
+      instructions.textContent =
+        `Imprime al 100% (Escala real / Sin ajustar a página) en papel mate y recorta por la línea punteada de ${diameter} cm.`;
+
+      const circleWrap = document.createElement('div');
+      circleWrap.className = 'print-circle-wrap';
+
+      const img = document.createElement('img');
+      img.alt = `Tapa QR AR de ${model.name} (${diameter} cm)`;
+      img.src = imgSrc;
+      circleWrap.appendChild(img);
+
+      const ruler = document.createElement('div');
+      ruler.className = 'print-ruler';
+      const rulerBar = document.createElement('div');
+      rulerBar.className = 'print-ruler-bar';
+      const rulerLabel = document.createElement('span');
+      rulerLabel.className = 'print-ruler-label';
+      rulerLabel.textContent = 'Regla de verificación: 5.0 cm';
+      ruler.append(rulerBar, rulerLabel);
+
+      printSheetEl.append(title, instructions, circleWrap, ruler);
+
+      const triggerPrint = () => {
+        window.print();
+      };
+
+      if (img.complete && img.naturalWidth > 0) {
+        triggerPrint();
+      } else {
+        img.addEventListener('load', triggerPrint, { once: true });
+        img.addEventListener(
+          'error',
+          () => {
+            if (model.cardImage && img.src !== model.cardImage) {
+              img.src = model.cardImage;
+            }
+          },
+          { once: true }
+        );
+      }
+    }
+
+    function createCanonicalCard({ model }) {
+      const diameter = model.printableDiameterCm || 7;
+      const cleanFileName = (model.printableCardImage || `${model.id}-qr-${diameter}cm.png`)
+        .split('?')[0]
+        .split('/')
+        .pop();
+      const targetFileName = (model.cardTarget || '').split('?')[0].replace(/^\.\//, '');
+      const lockedUrl =
+        model.canonicalCardUrl ||
+        buildModelUrl('https://caox85.github.io/chibi-ar/visor.html', model.id, true);
+
+      const card = document.createElement('section');
+      card.className = 'qr-card canonical-card';
+
+      const badge = document.createElement('span');
+      badge.className = 'model-badge canonical';
+      badge.textContent = `✨ Tapa QR AR (${diameter} cm) · ?m=${model.id}`;
+
+      const title = document.createElement('h2');
+      title.textContent = `${model.name} (Tapa QR AR)`;
+
+      const frame = document.createElement('div');
+      frame.className = 'canonical-frame';
+      const img = document.createElement('img');
+      img.className = 'canonical-img';
+      img.src = model.printableCardImage;
+      img.alt = `Tapa circular QR AR de ${model.name} (${diameter} cm)`;
+      img.addEventListener('error', () => {
+        if (model.cardImage && !img.dataset.fallbackUsed) {
+          img.dataset.fallbackUsed = '1';
+          img.src = model.cardImage;
+        }
+      });
+      frame.appendChild(img);
+
+      const urlText = document.createElement('p');
+      urlText.className = 'qr-url-text';
+      urlText.textContent = lockedUrl;
+
+      const note = document.createElement('p');
+      note.className = 'card-note';
+      note.innerHTML =
+        `Imprime esta tapa oficial (no un QR genérico con otra URL): su arte circular y URL fija coinciden exactamente con <code>${targetFileName || 'targets/' + model.id + '.mind'}</code> para que el rastreo AR funcione.`;
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      const dlLink = document.createElement('a');
+      dlLink.className = 'btn btn-primary';
+      dlLink.href = model.printableCardImage;
+      dlLink.download = cleanFileName;
+      dlLink.textContent = `Descargar PNG (${diameter} cm)`;
+
+      const printBtn = document.createElement('button');
+      printBtn.type = 'button';
+      printBtn.className = 'btn-print';
+      printBtn.textContent = `Imprimir a ${diameter} cm exactos`;
+      printBtn.addEventListener('click', () => printCanonicalCard(model));
+
+      const testLink = document.createElement('a');
+      testLink.className = 'btn btn-secondary';
+      testLink.href = `./carta.html?m=${encodeURIComponent(model.id)}`;
+      testLink.textContent = 'Probar Tapa QR AR';
+
+      actions.append(dlLink, printBtn, testLink);
+      card.append(badge, title, frame, urlText, note, actions);
+      gridEl.appendChild(card);
+    }
+
     for (const model of OBJ_MODELS) {
       createQRCard({ model, isCard: false });
       if (model.cardTarget) {
-        createQRCard({ model, isCard: true });
+        if (model.printableCardImage) {
+          createCanonicalCard({ model });
+        } else {
+          createQRCard({ model, isCard: true });
+        }
       }
     }
 

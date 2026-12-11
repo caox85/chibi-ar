@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import http.server
+import mimetypes
 import socketserver
 import subprocess
 import sys
@@ -35,8 +36,8 @@ COMPILER_HTML = """<!DOCTYPE html>
       const img = await new Promise((resolve, reject) => {
         const el = new Image();
         el.onload = () => resolve(el);
-        el.onerror = () => reject(new Error('Failed to load /card.jpg'));
-        el.src = '/card.jpg';
+        el.onerror = () => reject(new Error('Failed to load /target'));
+        el.src = '/target';
       });
       log('starting compiler: ' + img.naturalWidth + 'x' + img.naturalHeight);
       const compiler = new Compiler();
@@ -97,6 +98,15 @@ def compile_mind(
         raise FileNotFoundError(f"Image not found: {image_path}")
 
     img_bytes = image_path.read_bytes()
+    content_type, _ = mimetypes.guess_type(str(image_path))
+    if not content_type or not content_type.startswith("image/"):
+        ext = image_path.suffix.lower()
+        content_type = {
+            ".png": "image/png",
+            ".webp": "image/webp",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+        }.get(ext, "image/jpeg")
     done_event = threading.Event()
     result: dict[str, bytes | str | None] = {"data": None, "error": None}
 
@@ -112,9 +122,9 @@ def compile_mind(
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
-            elif self.path == "/card.jpg":
+            elif self.path in ("/target", "/card.jpg"):
                 self.send_response(200)
-                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(img_bytes)))
                 self.end_headers()
                 self.wfile.write(img_bytes)

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { resolveObjModelFromURL } from './obj-models.js?v=2';
+import { resolveObjModelFromURL } from './obj-models.js?v=3';
 
 const activeModelConfig = resolveObjModelFromURL();
 
@@ -599,6 +599,9 @@ async function init() {
 
   if (activeModelConfig.cardTarget && cardArBtn) {
     cardArBtn.href = `./carta.html?m=${encodeURIComponent(activeModelConfig.id)}`;
+    if (activeModelConfig.printableDiameterCm) {
+      cardArBtn.textContent = `✨ Tapa QR AR (${activeModelConfig.printableDiameterCm} cm)`;
+    }
     cardArBtn.classList.remove('hidden');
   }
 

@@ -8,7 +8,37 @@
   />
   <meta name="theme-color" content="#0f172a" />
   <title>Carta AR — Figurina Virtual</title>
-  <link rel="stylesheet" href="./src/obj-style.css?v=2" />
+  <link rel="stylesheet" href="./src/obj-style.css?v=3" />
+  <style>
+    .card-preview-box.circular {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .card-preview-box.circular img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+
+    .scan-frame.circular {
+      width: min(220px, 60vw);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      padding: 14px;
+    }
+
+    .scan-thumb.circular {
+      width: 82%;
+      height: 82%;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+  </style>
   <script type="importmap">
     {
       "imports": {
@@ -24,7 +54,7 @@
 
   <div id="ar-overlay">
     <section id="start-screen" class="start-card" aria-live="polite">
-      <div class="badge">Carta AR · Figurina 3D</div>
+      <div id="mode-badge" class="badge">Carta AR · Figurina 3D</div>
       <h1 id="model-title">Carta AR</h1>
 
       <div id="card-preview-box" class="card-preview-box hidden">
@@ -62,10 +92,10 @@
       </header>
 
       <div id="scan-guide" class="scan-guide" aria-hidden="true">
-        <div class="scan-frame">
+        <div id="scan-frame" class="scan-frame">
           <img id="scan-thumb" class="scan-thumb hidden" alt="" />
         </div>
-        <div class="scan-caption">Apunta a la tarjeta impresa</div>
+        <div id="scan-caption" class="scan-caption">Apunta a la tarjeta impresa</div>
       </div>
 
       <footer class="bottom-dock">
@@ -85,12 +115,12 @@
             <span id="scale-readout" class="scale-readout">100%</span>
             <button id="btn-scale-up" class="icon-btn" type="button" aria-label="Aumentar tamaño" title="Más grande">+</button>
           </div>
-          <span class="dock-hint">Mueve la tarjeta · Arrastra para girar la figura</span>
+          <span id="dock-hint" class="dock-hint">Mueve la tarjeta · Arrastra para girar la figura</span>
         </div>
       </footer>
     </div>
   </div>
 
-  <script type="module" src="./src/carta-app.js?v=1"></script>
+  <script type="module" src="./src/carta-app.js?v=3"></script>
 </body>
 </html>
