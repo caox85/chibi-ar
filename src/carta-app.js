@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MindARThree } from 'mindar-image-three';
-import { resolveObjModelFromURL } from './obj-models.js?v=5';
+import { resolveObjModelFromURL } from './obj-models.js?v=6';
 
 const activeModelConfig = resolveObjModelFromURL();
 

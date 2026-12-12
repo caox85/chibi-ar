@@ -53,6 +53,10 @@ export const OBJ_MODELS = [
     cardTarget: './targets/chibi_lety.mind?v=1',
     cardImage: './assets/cards/chibi_lety-card.jpg?v=1',
     cardScale: 0.45,
+    cardRotationX: 0,
+    cardCenterY: -0.95,
+    cardLiftZ: 0.42,
+    missTolerance: 8,
   },
 ];
 
