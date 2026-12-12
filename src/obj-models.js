@@ -42,6 +42,18 @@ export const OBJ_MODELS = [
     cardFoundStatus: '¡Tapa QR detectada! Mueve la tapa libremente',
     cardHint: 'Mueve la tapa QR · Arrastra para girar · Pellizca para tamaño',
   },
+  {
+    id: 'chibi_lety',
+    name: 'Chibi Lety',
+    modelUrl: './models/obj/chibi_lety.glb?v=1',
+    defaultScale: 0.45,
+    minScale: 0.1,
+    maxScale: 1.8,
+    shadowSize: 0.72,
+    cardTarget: './targets/chibi_lety.mind?v=1',
+    cardImage: './assets/cards/chibi_lety-card.jpg?v=1',
+    cardScale: 0.45,
+  },
 ];
 
 /**

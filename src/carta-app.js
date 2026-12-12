@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MindARThree } from 'mindar-image-three';
-import { resolveObjModelFromURL } from './obj-models.js?v=4';
+import { resolveObjModelFromURL } from './obj-models.js?v=5';
 
 const activeModelConfig = resolveObjModelFromURL();
 
@@ -592,6 +592,16 @@ async function init() {
       cardPreviewBoxEl?.classList.remove('hidden');
     }
     if (scanThumbEl) {
+      if (!isCircularTarget && scanFrameEl) {
+        scanThumbEl.addEventListener('load', () => {
+          if (scanThumbEl.naturalWidth > 0 && scanThumbEl.naturalHeight > 0) {
+            scanFrameEl.style.aspectRatio = `${scanThumbEl.naturalWidth} / ${scanThumbEl.naturalHeight}`;
+            if (scanThumbEl.naturalWidth > scanThumbEl.naturalHeight) {
+              scanFrameEl.style.width = 'min(300px, 82vw)';
+            }
+          }
+        });
+      }
       scanThumbEl.src = activeModelConfig.cardImage;
       scanThumbEl.classList.remove('hidden');
     }
